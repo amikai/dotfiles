@@ -121,12 +121,14 @@ pi = { version = "latest", auto_update = "1h", minimum_release_age = "0s", posti
 "brew:zoxide" = { os = "macos" }
 # Coding assistants
 "brew:herdr" = { os = "macos" }
+# Mac cleanup and optimization (`mo`)
+"brew:mole" = { os = "macos" }
 # Mac App Store CLI
 "brew:mas" = { os = "macos" }
 # Mac App Store apps
-"mas:539883307" = { os = "macos" } # LINE
 "mas:1355679052" = { os = "macos" } # Dropover
 "mas:1630034110" = { os = "macos" } # Bob
+"mas:768053424" = { os = "macos" } # Gapplin
 
 # ===== Linux =====
 # Reserved for Linux machines; restrict each entry with os = "linux", e.g.
