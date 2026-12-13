@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
-# This file is covered by scripts/test_pr_review_c4.py. Run that file after changes.
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0", "jsonschema>=4.0"]
+# ///
 
 import argparse
 import fnmatch
@@ -50,7 +53,8 @@ GROUP_SUGGESTION_BY_SEVERITY = {
   "LOW": "參考用",
 }
 CHANGE_DELTA_SPEC_PATTERN = r"openspec/changes/(?!archive/)[^/]+/specs/.+\.md"
-PROFILE_PATH = "~/.claude/pr-review/repos.yaml"
+SHARE_ROOT = Path(os.environ.get("PR_REVIEW_SHARE_ROOT", str(Path.home() / ".local" / "share" / "pr-review"))).expanduser()
+PROFILE_PATH = os.environ.get("PR_REVIEW_PROFILE_PATH", str(SHARE_ROOT / "repos.yaml"))
 
 
 def strict_object(properties, required):
@@ -434,7 +438,7 @@ RUNTIME_RECEIPT_SCHEMA = strict_object(
   {
     "status": {"const": "COMPLETE"},
     "reason_code": {"const": "C4_RUNTIME_RECEIPT_OK"},
-    "requested_model": {"const": "opus"},
+    "requested_model": {"enum": ["opus", "inherit"]},
     "requested_effort": {"const": "high"},
     "dispatch_id": {"type": "string", "minLength": 8},
     "agent_id": {"type": "string", "minLength": 1},
@@ -468,7 +472,7 @@ RUNTIME_INPUT_SCHEMA = strict_object(
     "dispatch_id": {"type": "string", "minLength": 8},
     "expected_agent_id": {"type": "string", "minLength": 1},
     "packet": PACKET_SCHEMA,
-    "requested_model": {"const": "opus"},
+    "requested_model": {"enum": ["opus", "inherit"]},
     "requested_effort": {"const": "high"},
   },
   [
@@ -525,6 +529,7 @@ VALIDATE_CLI_SCHEMA = strict_object(
 EMIT_CLI_SCHEMA = strict_object(
   {
     "packet": {"type": "object"},
+    "session_id": {"type": "string", "minLength": 1},
   },
   ["packet"],
 )
@@ -1735,6 +1740,8 @@ def validate_output(packet, raw_output, runtime_input=None, binding_context=None
 
 
 def model_matches(requested_model, observed_model):
+  if requested_model == "inherit":
+    return bool(observed_model and observed_model != "UNAVAILABLE")
   if requested_model == "opus":
     return observed_model.startswith("claude-opus-")
   return requested_model == observed_model
@@ -1757,6 +1764,104 @@ def runtime_receipt(
     requested_effort,
   )
   return receipt
+
+
+def inspect_agy_runtime(rows, base, dispatch_id, expected_agent_id, packet_value, requested_model, requested_effort):
+  planner_rows = [row for row in rows if row.get("source") == "MODEL" and row.get("type") == "PLANNER_RESPONSE"]
+  if not planner_rows:
+    return {**base, "status": "FAILED", "reason_code": "C4_RUNTIME_RECEIPT_UNAVAILABLE"}, None
+  models = [row.get("model") for row in planner_rows]
+  model_values = sorted(set(models)) if all(isinstance(v, str) and v.strip() for v in models) else []
+  observed_model = model_values[0] if len(model_values) == 1 else "UNAVAILABLE"
+  tools = []
+  reviewer_outputs = []
+  for row in planner_rows:
+    for tc in row.get("tool_calls") or []:
+      name = tc.get("name") if isinstance(tc, dict) else str(tc)
+      tools.append(str(name or "unknown"))
+    text = row.get("content")
+    if isinstance(text, str):
+      candidate = parse_reviewer_output(text)
+      if candidate is not None and candidate.get("reviewer") == "spec-compliance-reviewer":
+        reviewer_outputs.append(candidate)
+  transcript_output = reviewer_outputs[0] if len(reviewer_outputs) == 1 else None
+  expected_prompt = render_dispatch_prompt(packet_value) if isinstance(packet_value, dict) and packet_value.get("dispatch_id") == dispatch_id else ""
+  prompt_bound = False
+  if expected_prompt:
+    for row in rows:
+      if row.get("source") == "USER" and isinstance(row.get("content"), str) and expected_prompt in row["content"]:
+        prompt_bound = True
+        break
+  bound = prompt_bound and bool(expected_agent_id)
+  if not model_values:
+    reason_code = "C4_RUNTIME_MODEL_UNAVAILABLE"
+  elif len(model_values) > 1:
+    reason_code = "C4_RUNTIME_MODEL_AMBIGUOUS"
+  elif not model_matches(requested_model, observed_model):
+    reason_code = "C4_RUNTIME_MODEL_MISMATCH"
+  elif not reviewer_outputs:
+    reason_code = "C4_RUNTIME_OUTPUT_UNAVAILABLE"
+  elif len(reviewer_outputs) > 1:
+    reason_code = "C4_RUNTIME_OUTPUT_AMBIGUOUS"
+  elif tools:
+    reason_code = "C4_TOOL_SURFACE_VIOLATION"
+  elif not bound:
+    reason_code = "C4_RUNTIME_DISPATCH_MISMATCH"
+  else:
+    reason_code = "C4_RUNTIME_RECEIPT_OK"
+  receipt = {
+    **base,
+    "agent_id": expected_agent_id if bound else "UNAVAILABLE",
+    "binding_status": "BOUND" if bound else "UNBOUND",
+    "observed_model": observed_model,
+    "effort": requested_effort,
+    "assistant_records": len(planner_rows),
+    "tool_call_count": len(tools),
+    "tool_calls": tools,
+    "tool_calls_by_name": dict(sorted(Counter(tools).items())),
+    "status": "COMPLETE" if reason_code == "C4_RUNTIME_RECEIPT_OK" else "FAILED",
+    "reason_code": reason_code,
+  }
+  return receipt, transcript_output
+
+
+def inspect_cli_json_runtime(data, base, dispatch_id, expected_agent_id, packet_value, requested_model, requested_effort):
+  # claude -p --output-format json emits one result envelope with modelUsage and result text.
+  if data.get("type") != "result" or data.get("is_error") is True:
+    return {**base, "status": "FAILED", "reason_code": "C4_RUNTIME_RECEIPT_INVALID"}, None
+  model_usage = data.get("modelUsage") if isinstance(data.get("modelUsage"), dict) else {}
+  observed_models = [k for k in model_usage if isinstance(k, str) and k.strip()]
+  observed_model = observed_models[0] if len(observed_models) == 1 else "UNAVAILABLE"
+  candidate = parse_reviewer_output(str(data.get("result") or ""))
+  if not observed_models:
+    reason_code = "C4_RUNTIME_MODEL_UNAVAILABLE"
+  elif len(observed_models) > 1:
+    reason_code = "C4_RUNTIME_MODEL_AMBIGUOUS"
+  elif not model_matches(requested_model, observed_model):
+    reason_code = "C4_RUNTIME_MODEL_MISMATCH"
+  elif candidate is None or candidate.get("reviewer") != "spec-compliance-reviewer":
+    reason_code = "C4_RUNTIME_OUTPUT_UNAVAILABLE"
+  elif data.get("permission_denials"):
+    reason_code = "C4_TOOL_SURFACE_VIOLATION"
+  else:
+    reason_code = "C4_RUNTIME_RECEIPT_OK"
+  bound = reason_code == "C4_RUNTIME_RECEIPT_OK" and expected_agent_id == "cli-claude"
+  if reason_code == "C4_RUNTIME_RECEIPT_OK" and not bound:
+    reason_code = "C4_RUNTIME_AGENT_ID_MISMATCH"
+  receipt = {
+    **base,
+    "agent_id": expected_agent_id if bound else "UNAVAILABLE",
+    "binding_status": "BOUND" if bound else "UNBOUND",
+    "observed_model": observed_model,
+    "effort": requested_effort,
+    "assistant_records": 1,
+    "tool_call_count": 0,
+    "tool_calls": [],
+    "tool_calls_by_name": {},
+    "status": "COMPLETE" if reason_code == "C4_RUNTIME_RECEIPT_OK" else "FAILED",
+    "reason_code": reason_code,
+  }
+  return receipt, candidate
 
 
 def inspect_runtime(
@@ -1785,6 +1890,19 @@ def inspect_runtime(
     return {**base, "status": "FAILED", "reason_code": "C4_RUNTIME_RECEIPT_UNAVAILABLE"}, None
   try:
     text = path.read_bytes().decode("utf-8")
+    stripped = text.strip()
+    if stripped.startswith("{") and "\n" not in stripped:
+      single = json.loads(stripped)
+      if isinstance(single, dict) and single.get("type") == "result":
+        return inspect_cli_json_runtime(
+          single,
+          base,
+          dispatch_id,
+          expected_agent_id,
+          packet_value,
+          requested_model,
+          requested_effort,
+        )
     rows = []
     for line in text.split("\n"):
       if not line:
@@ -1793,6 +1911,16 @@ def inspect_runtime(
       if not isinstance(row, dict):
         raise ValueError
       rows.append(row)
+    if any(row.get("source") == "MODEL" and row.get("type") == "PLANNER_RESPONSE" for row in rows):
+      return inspect_agy_runtime(
+        rows,
+        base,
+        dispatch_id,
+        expected_agent_id,
+        packet_value,
+        requested_model,
+        requested_effort,
+      )
   except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
     return {**base, "status": "FAILED", "reason_code": "C4_RUNTIME_RECEIPT_INVALID"}, None
   indexed_records = []
@@ -1912,7 +2040,7 @@ def permit_runtime_dir():
   root = Path(
     os.environ.get(
       "PR_REVIEW_C4_RUNTIME_DIR",
-      f"/private/tmp/claude-pr-review-c4-{os.getuid()}",
+      f"/private/tmp/pr-review-c4-{os.getuid()}",
     )
   )
   root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -1960,7 +2088,10 @@ def atomic_write_json(path, value):
 
 
 def permit_tombstone_path(session_id):
-  root = Path.home() / ".claude" / "logs" / "pr-review-c4-dispatch-issued"
+  state_root = Path(
+    os.environ.get("PR_REVIEW_STATE_ROOT", str(Path.home() / ".local" / "state" / "pr-review"))
+  ).expanduser()
+  root = state_root / "logs" / "pr-review-c4-dispatch-issued"
   root.mkdir(mode=0o700, parents=True, exist_ok=True)
   metadata = root.lstat()
   if (
@@ -2013,6 +2144,7 @@ def issue_dispatch_permit(session_id, envelope):
     "expires_at": expires.isoformat().replace("+00:00", "Z"),
     "consumed": False,
     "agent_text": canonical_json(envelope["agent"]),
+    "agy_agent_text": canonical_json(envelope["agy_agent"]),
   }
   tombstone = create_permit_tombstone(session_id)
   try:
@@ -2061,10 +2193,36 @@ def dispatch_envelope(packet_value):
       "model": "opus",
       "prompt": prompt,
     },
+    "agy_agent": {
+      "TypeName": "pr-review:spec-compliance-reviewer",
+      "Role": "Spec Compliance Reviewer",
+      "Prompt": f"載入標記：review-method/v1 loaded\n\n{prompt}",
+    },
+    "cli": {
+      "command": "claude",
+      "argv": [
+        "-p",
+        "--tools",
+        "",
+        "--output-format",
+        "json",
+        "--model",
+        "opus",
+        "--effort",
+        "high",
+        prompt,
+      ],
+    },
     "runtime_input": {
       "dispatch_id": packet_value["dispatch_id"],
       "packet": packet_value,
       "requested_model": "opus",
+      "requested_effort": "high",
+    },
+    "agy_runtime_input": {
+      "dispatch_id": packet_value["dispatch_id"],
+      "packet": packet_value,
+      "requested_model": "inherit",
       "requested_effort": "high",
     },
   }
@@ -2123,7 +2281,7 @@ def main(argv=None):
       result = {"status": "FAILED", "reason_code": "C4_CLI_INPUT_INVALID"}
     else:
       result = dispatch_envelope(data["packet"])
-      session_id = os.environ.get("CLAUDE_CODE_SESSION_ID")
+      session_id = data.get("session_id") or os.environ.get("PR_REVIEW_SESSION_ID") or os.environ.get("CLAUDE_CODE_SESSION_ID")
       if result["status"] == "COMPLETE" and session_id:
         try:
           result["permit_id"] = issue_dispatch_permit(session_id, result)

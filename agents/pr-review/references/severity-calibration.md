@@ -71,4 +71,4 @@
 
 ## 觀察期（2026-08-01 起，review 日 2026-08-08）
 
-本表刻意偏保守，導入的直接後果是 Must Fix / Block 次數下降。若觀察窗內**完全沒有任何 finding 通過六項驗收拿到 CRITICAL**，代表校準過嚴，回頭放寬（第一順位候選：把 `impact=high × likelihood=medium` 從 MEDIUM 提到 HIGH）。Ledger entry 見 `~/Desktop/projects/.claude/trials/active.md` 的 `severity-matrix-calibration`。
+本表刻意偏保守，導入的直接後果是 Must Fix / Block 次數下降。若觀察窗內**完全沒有任何 finding 通過六項驗收拿到 CRITICAL**，代表校準過嚴，回頭放寬（第一順位候選：把 `impact=high × likelihood=medium` 從 MEDIUM 提到 HIGH）。

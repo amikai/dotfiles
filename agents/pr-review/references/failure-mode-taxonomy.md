@@ -1,5 +1,3 @@
-<!-- 本檔在契約測試底下：bash ~/.claude/commands/tests/failure-mode-loop-contract.test.sh -->
-
 # 失敗模式探針表（failure-mode taxonomy）
 
 agent 實作後被 fix commit 補洞的失敗模式，按類別列成可對票文逐條問的探針。來源：2026-09-24 對 acme-dashboard-v2 33 張 implement 票的 68 個 fix、以及 oldco-shop／oldco-api／acme-saas 137 個 fix 的逐條判讀；行為類修正裡 F1＋F2 占一半以上。
@@ -7,10 +5,7 @@ agent 實作後被 fix commit 補洞的失敗模式，按類別列成可對票�
 **誰在哪一步讀**：
 - to-tickets 第 3 節 acceptance-readiness pass：逐票對七類問，命中的寫成驗收項並標 `— Failure: Fn.m`（相容大類標記 `— Failure: Fn`）。
 - implement 收尾 Step 3.4 的 code-review：拿七類掃 diff，先對票的驗收清單——對得上標 `Acceptance-miss`（票有列、實作沒做），對不上標 `Failure-miss: Fn`（票沒列）；兩種都寫進 Verification Log，並於判定成立後 append 一行到本檔「案例登記」區。
-- pr-review：CC reviewer 經 `review-standards/pr-review-baseline-failure-modes.md` 於開審前只讀本檔前段探針問句（`limit: 110`，不讀下方案例登記區）；主 session 於 Step 4.9 對已產出的 finding 做 `Acceptance-miss`／`Failure-miss: Fn` 兩種標記，只在 PR 帶 spec／驗收清單時判；沒有的註明「缺驗收依據」，不標記不登記。
-- 每日 channel（local-analysis）：讀登記區與決策區，分開算「未審個案待辦」與「近 30 天全窗同細項累犯工作單數（滿 5 單入圍、每輪前 3 名）」，並維護本檔檔首的 top-2 提醒行。
-- `/trial-review`：預跑階段對具備專屬修復驗證或既有人類風險接受決定的已知項目自動加 `[reviewed YYYY-MM-DD ... probe=<Fn.m|none> mode=<auto-verified|auto-accepted>]` 尾碼；人工審閱處理未歸檔例外行（提案含「改某類問句」與「F7 累積形狀升格新類別」，「不改／證據不足／同案」是合法處置，處理後加 `[reviewed YYYY-MM-DD <處置>]`）以及前 3 名累犯候選（附 5 單回放核對，拍板後追加至本檔「累犯決策紀錄」區）。
-- 日常回流只追加本檔（新案例、新型、問句修改與累犯決策列都落在本檔）；唯累犯升級經使用者拍板開立改善案時，可依核准措施修改對應流程、檢查或測試。
+- pr-review：CC reviewer 經 `review-standards/pr-review-baseline-failure-modes.md` 於開審前只讀本檔前段探針問句（`limit: 110`，不讀下方案例登記區）；主 session 於 Step 4.9 對已產出的 finding 做 `Acceptance-miss`／`Failure-miss: Fn` 兩種標記，只在 PR 帶 spec／驗收清單時判；沒有的註明「缺驗收依據」，不標記不登記。Step 6.5 的案例登記寫入 `~/.local/share/pr-review/failure-modes.md`（不改寫 plugin 唯讀檔）。
 
 **怎麼用**：每類只在「這票有那個東西」時才問——沒有非同步動作就跳過 F1、沒有第三方就跳過 F3。命中才寫，不命中不留空條目。驗收項要寫成可觀察的「條件 → 期望」，不寫「處理 edge case」。細項編號維護規則：修改問句措辭時保留原 `[Fn.m]` 編號；刪除或合併問句時舊編號退役不重用，新增問句往該類末尾遞增取號。
 

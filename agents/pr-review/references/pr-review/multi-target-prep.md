@@ -27,14 +27,14 @@ Step 1 已解析出明確清單，Step 2 已逐目標取得平台資料。本步
 
 ```bash
 # 唯一權威狀態檔以回傳的 preparation_path 為準
-PREPARATION_JSON=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py prepare <<'JSON'
-{"run_id": "<本輪 id>", "state_root": "~/.claude/pr-review/runs",
- "profile_path": "~/.claude/pr-review/repos.yaml",
+PREPARATION_JSON=$(uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py prepare <<'JSON'
+{"run_id": "<本輪 id>", "state_root": "~/.local/state/pr-review/runs",
+ "profile_path": "~/.local/share/pr-review/repos.yaml",
  "inputs": [{"raw": "<URL 或本次對話指名的編號>", "named_in_conversation": true}],
- "current_repo": {"remote": "<cwd 的 origin remote>"},
- "repos": {"<owner/repo>": {"checkout": "<repo 路徑>", "remote": "<origin remote>"}},
- "platform": {"<host>/<owner/repo>#<PR>": {"status": "ok", "destination_repo": "<owner/repo>",
-   "source_repo": "<owner/repo>", "head": "<full SHA>", "head_ref": "<branch>",
+ "current_repo": {"remote": "<cwd 的 origin remote>", "platform": "<github | gitlab>"},
+ "repos": {"<owner/repo 或 group/subgroup/repo>": {"checkout": "<repo 路徑>", "remote": "<origin remote>"}},
+ "platform": {"<host>/<repo>#<PR_OR_MR>": {"status": "ok", "destination_repo": "<repo>",
+   "source_repo": "<repo>", "head": "<full SHA>", "head_ref": "<branch>",
    "base_ref": "<branch>", "base": "<full SHA>", "changed_files": ["<path>"],
    "diff_lines": 0, "specs": [{"path": "<path>", "content": "<逐字原文>"}]}}}
 JSON
@@ -51,11 +51,11 @@ PREPARATION_PATH=$(printf '%s' "$PREPARATION_JSON" | jq -r '.preparation_path')
 1. **逐 PR 取合併資料**：對每張 PR 跑 `gh pr view <URL> --json state,baseRefName,headRefName,headRefOid,author,mergeCommit` 組 platform map（key `github.com/<owner/repo>#<PR>`）；填 `state`，`OPEN` 另填 `head_ref`；`mergeCommit` 取不到填空值交 prepare 判 `MERGE_COMMIT_UNAVAILABLE`。每 repo 跑一次 `gh repo view <owner/repo> --json id`。prepare 前對每個不重複 repo checkout 跑 `git -C <checkout> fetch origin <baseRefName>`（有開著 PR 同一次加 `<headRefName>`：`git -C <checkout> fetch origin <baseRefName> <headRefName>`）；任一 fetch 失敗就停整組並回報，不在過期的 ref 上跑 prepare。每個範圍目標的 `checkout` 就是它的 repo root，不用 cwd。
 2. **準備**（不派模型、不建 worktree）：
    ```bash
-   PREPARATION_JSON=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py prepare <<'JSON'
-   {"run_id": "<本輪 id>", "state_root": "~/.claude/pr-review/runs",
-    "profile_path": "~/.claude/pr-review/repos.yaml", "merged": true,
+   PREPARATION_JSON=$(uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py prepare <<'JSON'
+   {"run_id": "<本輪 id>", "state_root": "~/.local/state/pr-review/runs",
+    "profile_path": "~/.local/share/pr-review/repos.yaml", "merged": true,
     "since": ["<owner/repo>=<full SHA>"],
-    "reports_root": "~/.claude/pr-review-reports",
+    "reports_root": "~/.local/share/pr-review/reports",
     "start_report": ["<使用者本輪明示綁定的前次報告路徑>"],
     "inputs": [{"raw": "<PR URL>", "named_in_conversation": true}],
     "current_repo": {"remote": "<cwd 的 origin remote>"},
@@ -85,8 +85,8 @@ PREPARATION_PATH=$(printf '%s' "$PREPARATION_JSON" | jq -r '.preparation_path')
    done
    ```
    不重新 fetch、不改用 `origin/<目的分支>`（執行中目的分支前進也不替換已釘材料）。Step 2.1 以各 review root HEAD = `end.sha` 判 `input_binding: verified`。Step 2.5 的 2.5.0–2.5.2 不重建；Step 7 逐目標移除。
-6. **下游分支索引**：Step 2.1、2.2、2.52、2.55、2.6、2.65／C4、2.9、2.95、2.97、2.975、Step 3 CC shared prompt、Codex／Gemini／web 多目標段、4.5、4.8 與 Step 7 尾皆走 `kind: range` 分支。派工授權走 Step 2.98.1 `finalize`＋`authorize-dispatch`（`allowed:false` 前不進 Step 3）。
-7. **不發布**：設 `REPORT_DIR="$HOME/.claude/pr-review-reports"`，草稿落 `$REPORT_DIR/sets/set-<stable_id>-review.audit.draft.md`。範圍模式不接 Step 8（不改 code、不 push、不建／留言 PR），Step 6 發布、Step 7 清理後即結束。
-8. **已知限制：不支援同時跑兩輪**（Codex 改全域 `~/.codex/config.toml`、部分軸用固定 `/tmp` 檔名，兩輪互踩）；報告「沒做的部分」照列。
+6. **下游分支索引**：Step 2.1、2.2、2.52、2.55、2.6、2.65／C4、2.9、2.95、2.97、2.975、Step 3 CC shared prompt、Codex／`agy` 多目標段、4.5、4.8 與 Step 7 尾皆走 `kind: range` 分支。派工授權走 Step 2.98.1 `finalize`＋`authorize-dispatch`（`allowed:false` 前不進 Step 3）。
+7. **不發布**：設 `REPORT_DIR="${PR_REVIEW_REPORT_ROOT:-$HOME/.local/share/pr-review/reports}"`，草稿落 `$REPORT_DIR/sets/set-<stable_id>-review.audit.draft.md`。範圍模式不接 Step 8（不改 code、不 push、不建／留言 PR），Step 6 發布、Step 7 清理後即結束。
+8. **已知限制**：報告「沒做的部分」照實列明單輪範圍限制。
 
 完成條件：`status=READY`（或 `NO_NET_DIFF` 已接報告）、使用者已確認 R 來源與候選、各 review root HEAD = `end.sha`。完成後接 Step 2.1。

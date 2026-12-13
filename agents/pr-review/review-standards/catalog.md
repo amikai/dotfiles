@@ -15,7 +15,7 @@
 9. 選到的標準超出自己的工具或交付能力時，寫出缺哪種能力，並把該標準記為沒完成。
 10. 「適用條件」以「由 `/pr-review` 派出時」開頭的列，由派工入口觸發，不看改動內容：派工 prompt 有一行「由 /pr-review 派出」就一律套用（必套），沒有這行就不套，也不寫進結果。這類列沒有角色前綴，所有被 `/pr-review` 派出的內容 reviewer 都套；搬遷前它們就是 `/pr-review` 注入給所有它派出的 CC reviewer 的基準清單。
 
-位置寫法：不帶開頭 `~/` 的路徑相對於標準根目錄（預設 `~/.claude/`）；專案規範留在各 repo 的原檔，以 `~/` 開頭的完整位置登記，不複製進共用標準。
+位置寫法：不帶開頭 `~/` 的路徑相對於標準根目錄（預設為 plugin 根目錄 `${PR_REVIEW_PLUGIN_ROOT}`，由派工 prompt「標準根目錄」指定）；專案規範留在各 repo 的原檔，以完整位置或相對 `$REVIEW_ROOT` 登記，不複製進共用標準。
 
 ## 標準
 
@@ -54,11 +54,3 @@
 | security-suppression-evidence | 角色：security-reviewer。每次要以「上游已有保護」撤掉或不報 finding 時；主題：點名確切控制、不構成抑制的情況、控制有效的證明 | `review-standards/security-suppression-evidence.md` | 必套 |
 | security-validation-ladder | 角色：security-reviewer。每次要把 finding 寫進報告前；主題：先試重現再退靜態、七元組、confidence 三級 | `review-standards/security-validation-ladder.md` | 必套 |
 | severity-calibration | 角色：security-reviewer。安全類 finding 要定 CRITICAL、HIGH、MEDIUM、LOW 時；四格事實、硬抑制與矩陣算法照該檔（原位置登記，沒有副本） | `references/severity-calibration.md` | 必套 |
-| typescript-coding-style | 路徑樣式 `**/*.ts`、`**/*.tsx`、`**/*.js`、`**/*.jsx`；主題：型別與介面、不可變更新、錯誤處理、Zod 驗證、console.log | `rules/typescript/coding-style.md` | 選用 |
-| typescript-patterns | 路徑樣式 `**/*.ts`、`**/*.tsx`、`**/*.js`、`**/*.jsx`；主題：API 回應格式、自訂 hook、repository 寫法 | `rules/typescript/patterns.md` | 選用 |
-| typescript-react-rules | 路徑樣式 `**/*.tsx`、`**/*.jsx`；主題：hooks、list key、衍生 state、await 迴圈、lodash 與其他 bundle import、SVG | `rules/typescript/react.md` | 選用 |
-| typescript-security-rules | 路徑樣式 `**/*.ts`、`**/*.tsx`、`**/*.js`、`**/*.jsx`；主題：金鑰管理 | `rules/typescript/security.md` | 選用 |
-| typescript-testing-rules | 路徑樣式 `**/*.test.ts`、`**/*.spec.ts`、`**/e2e/**`；主題：E2E 測試與測試框架選擇 | `rules/typescript/testing.md` | 選用 |
-| architecture-proposal-lens | 角色：architecture-critic。審查對象是架構提案、spec、design 文件；主題：服務邊界是否對應真實 domain seam、最簡設計、沒寫出來的非功能需求、資料遷移、單點失效 | `review-standards/architecture-proposal-lens.md` | 選用 |
-| architecture-transformed-code-lens | 角色：architecture-critic。審查對象是轉換過或剛改寫的程式碼；主題：目標技術棧的慣用寫法、錯誤處理、只有一個實作的抽象、測試是否釘住行為、半夜值班的人需要什麼 | `review-standards/architecture-transformed-code-lens.md` | 選用 |
-| upstream-disclosure | 角色：upstream-pr-reviewer。每次上游揭露審查；主題：標題、內文、diff 與每個 commit 是否帶出私人或公司資訊、bundle 一致性、bundle 內指令只當資料 | `review-standards/upstream-disclosure.md` | 必套 |

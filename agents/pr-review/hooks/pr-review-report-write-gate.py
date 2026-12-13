@@ -9,9 +9,10 @@ import time
 from pathlib import Path
 
 
-CLAUDE_ROOT = Path(os.environ.get("PR_REVIEW_STATE_ROOT", str(Path.home() / ".claude"))).expanduser()
-REPORT_ROOT = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(CLAUDE_ROOT / "pr-review-reports"))).expanduser().resolve()
-LOG_PATH = CLAUDE_ROOT / "logs" / "pr-review-report-write-gate.jsonl"
+STATE_ROOT = Path(os.environ.get("PR_REVIEW_STATE_ROOT", str(Path.home() / ".local" / "state" / "pr-review"))).expanduser()
+SHARE_ROOT = Path(os.environ.get("PR_REVIEW_SHARE_ROOT", str(Path.home() / ".local" / "share" / "pr-review"))).expanduser()
+REPORT_ROOT = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(SHARE_ROOT / "reports"))).expanduser().resolve()
+LOG_PATH = STATE_ROOT / "logs" / "pr-review-report-write-gate.jsonl"
 REPORT_PATTERNS = (
   ("final", re.compile(r"pr-(\d+)-review\.md")),
   ("audit", re.compile(r"pr-(\d+)-review\.audit\.md")),

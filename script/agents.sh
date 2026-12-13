@@ -30,3 +30,9 @@ nubx -y skills add herdrdev/herdr \
 # herdr is installed by `mise bootstrap packages apply`, earlier in `mise run setup`.
 herdr plugin install -y kryptamine/herdr-auto-title
 herdr integration install claude
+
+# Link local pr-review skill for Codex CLI (~/.agents/skills/pr-review) while
+# preserving its relative path to the plugin root (scripts/, references/, agents/).
+DOTFILES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mkdir -p "$HOME/.agents/skills"
+ln -sfn "$DOTFILES_ROOT/agents/pr-review/skills/pr-review" "$HOME/.agents/skills/pr-review"

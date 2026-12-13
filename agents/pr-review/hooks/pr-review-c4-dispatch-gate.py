@@ -43,7 +43,7 @@ def runtime_dir():
   root = Path(
     os.environ.get(
       "PR_REVIEW_C4_RUNTIME_DIR",
-      f"/private/tmp/claude-pr-review-c4-{os.getuid()}",
+      f"/private/tmp/pr-review-c4-{os.getuid()}",
     )
   )
   metadata = root.lstat()
@@ -82,7 +82,8 @@ def state_reason(state, session_id, tool_name, tool_input):
     "consumed",
     "agent_text",
   }
-  if not isinstance(state, dict) or set(state) != required:
+  allowed_extra = required | {"agy_agent_text"}
+  if not isinstance(state, dict) or not required.issubset(state) or not set(state).issubset(allowed_extra):
     return DENY_NO_PERMIT
   if state["version"] != 1 or state["session_id"] != session_id:
     return DENY_NO_PERMIT
@@ -96,9 +97,10 @@ def state_reason(state, session_id, tool_name, tool_input):
     return DENY_EXPIRED
   if not isinstance(state["permit_id"], str) or re.fullmatch(r"[0-9a-f]{32}", state["permit_id"]) is None:
     return DENY_NO_PERMIT
-  if not isinstance(state["agent_text"], str) or tool_name not in {"Agent", "Task", "invoke_subagent"}:
+  expected_text = state.get("agy_agent_text") if tool_name == "invoke_subagent" else state["agent_text"]
+  if not isinstance(expected_text, str) or tool_name not in {"Agent", "Task", "invoke_subagent"}:
     return DENY_NO_PERMIT
-  if canonical_json(tool_input) != state["agent_text"]:
+  if canonical_json(tool_input) != expected_text:
     return DENY_ALTERED
   return None
 

@@ -27,7 +27,7 @@
 **React-doctor (2.97)**: 新引入 N 條 / 未引入新問題（既有 M 條不計）/ SKIPPED (<reason>) / N-A（非 React PR）
 **Type-aware diff-lint (2.975)**: 新引入 N 條 / 改動檔內未引入新問題 / SKIPPED (<reason>) / N-A（無 TypeScript 檔）；有 `skipped_files`／`unchecked_files`／`unbaselined_files`／`generated_files`／`unmatched_files` 時附在行尾；只查改動檔、不涵蓋改動波及的未改動檔；只出現在單一 PR 報告；非初次 reviewer selection cell
 **Formal spec traceability (2.65)**: selected formal-spec cell 的 `SKIPPED (<reason_code>)` 加三態之一——`SKIPPED (no normative source)` / `SKIPPED (normative sources scanned, none intersect)` / `SKIPPED (scan not run: <原因>)`——/ `DISPATCHED（clauses C / findings F / observations O / invalidated I）` / `FAILED (<reason_code>)`；未選定寫 `N-A (not selected)`
-**Quota (selected Gemini only、選填)**: 引用席位目錄（`~/.claude/config/second-opinion-seats.json`）`quota_source`；有成本／token 一併填，未取得或未選寫原因
+**Quota (selected `agy` Gemini only、選填)**: 記錄實際 model（`gemini-4-neon-high` / `gemini-4-hydrogen-high`）與可取得之用量或耗時，未取得寫 `UNAVAILABLE`
 **審查軸狀態**: 只列 selected initial set 與既有 4.1／4.2 verification results（PASS／FAIL／N-A + 證據或原因，禁 PENDING；取消初次 reviewer 不算未完成，也不算已完成）。
 
 ---
@@ -120,7 +120,7 @@ For each Step 4.2 finding (non-strict-liability selected CC + all selected C4), 
 ## Action Items
 
 All selected findings shown below (refuted ones in「參考用」; never from unselected/cancelled cells).
-**Severity calibration**（SSOT = `~/.claude/skills/bitbucket-pr-review/SKILL.md` 6c + 6d；有 `corrected_severity` 時以它作為下列分級門檻判定依據並保留原 severity 與 `severity_reason`，列順序仍依最終建議分組）：
+**Severity calibration**（6c Refactor Intent Gate + 6d 雙半條件／hedge 上限；有 `corrected_severity` 時以它作為下列分級門檻判定依據並保留原 severity 與 `severity_reason`，列順序仍依最終建議分組）：
 1. **6c Refactor Intent Gate**：移除／削弱防護類先驗 spec / PR description / commit message 三層意圖並追蹤接手 invariant，結論寫備註。
 2. **6d rules**：6d-1 hedge cap / 6d-3 Must Fix 雙半條件（具體重現路徑＋不修就壞「會出貨的東西」）；lone finding 依 Step 4.3b。
 3. **Provenance cap（Step 2.55）**：inherited 檔 finding 視同範圍外，即使 CONFIRMED 也 cap 參考用＋建議另開 ticket（comment 開頭標明 trunk 帶進），理由寫備註。

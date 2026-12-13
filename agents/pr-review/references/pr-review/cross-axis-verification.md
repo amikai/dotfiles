@@ -1,9 +1,9 @@
 ### Step 4.1: CC Verification Pass on Non-CC Findings
 
-Run existing CC `code-reviewer` fact-checking pass on every finding from selected non-CC cells (Grep + optional semantic-search MCP per Step 2.7; not a selectable initial seat).
+Run existing CC `code-reviewer` fact-checking pass on every finding from selected non-CC cells (Grep + optional semantic-search MCP per Step 2.7; not a selectable initial seat). When the caller is Claude Code or Antigravity (`agy`), dispatch `code-reviewer` as a native subagent; when the caller is Codex CLI, dispatch `claude -p` via `pr-review-rex.py` in the `review` Rex session.
 
 #### Scope
-- Verify **every non-strict-liability finding** from selected Codex (`[Codex-adversarial]` included) / `[Gemini-Pro]` / `[Gemini-Flash]` / `[web-Pro]` cells (unselected/cancelled/unavailable/needs-material produce no inputs).
+- Verify **every non-strict-liability finding** from selected Codex (`[Codex-adversarial]` included) / `[Gemini-Pro]` / `[Gemini-Flash]` cells (unselected/cancelled/unavailable/needs-material produce no inputs).
 - Skip strict-liability findings (`${PR_REVIEW_PLUGIN_ROOT}/review-standards/must-report.md` direct-report tier, after checking conditions/exceptions) — stand without verification.
 - Consensus findings (flagged by both selected CC and selected non-CC) → skip authenticity check here, route to Step 4.3a lightweight baseline check.
 - `[Gemini-*-unstructured]` findings → skip verification, straight to「參考用」.
@@ -38,40 +38,43 @@ Do NOT delete the finding — the final report shows your verdict alongside Code
 
 ### Step 4.2: Codex Verification Pass on CC First-Pass Findings
 
-Symmetric counter-check by Codex on CC findings. 本步預設仍執行獨立複查（`gpt-6.2-sol`、xhigh），即使初次的 Codex 席未選亦同；報告須如實標明本步有執行外部複查。
+Symmetric counter-check by Codex on CC findings. 本步預設仍執行獨立複查（沿用 `~/.codex/config.toml` 預設模型如 `gpt-6.2-sol`，以 `-c` 設 `xhigh`），即使初次的 Codex 席未選亦同；報告須如實標明本步有執行外部複查。
 
 #### Scope
 - Verify every non-strict-liability finding from a selected CC source cell, PLUS every admitted selected `[spec-compliance-reviewer]` finding regardless of defect class (C4 never gets strict-liability exemption; only Codex/Gemini overlap qualifies for Step 4.3a consensus).
 - Skip strict-liability findings from selected non-C4 reviewers (`must-report.md` direct-report tier) and findings already `CONFIRMED` in Step 4.1; route cross-axis consensus findings to Step 4.3a.
 
-#### Codex 通道
+#### Codex 通道（via `rex`）
 
-**Batch 是唯一選項**：batch all 待驗 CC findings into **one** `codex-companion.mjs task` job (parallel jobs wedge shared runtime; see `${PR_REVIEW_PLUGIN_ROOT}/references/codex-rescue.md`). Always run detached + poll (never foreground `--wait`, which hard-clamps at 10 min; 外層 Bash tool `timeout` 必 ≥ `--deadline` + 60s，禁同一 Bash call 串長 `sleep`；遇 401/429/`usage_limit_exceeded`/billing 改走 relay fallback 時同走背景＋poll、不動 `~/.codex/auth.json`)：
-
-```bash
-CODEX_PLUGIN_DIR=$(ls -d ~/.claude/plugins/cache/openai-codex/codex/*/ 2>/dev/null | sort -V | tail -1)
-VLOG=/tmp/pr-review-codex-verify-${PR_ID}.log
-: > "$VLOG"
-(cd "$REVIEW_ROOT" && env -u CODEX_COMPANION_SESSION_ID -u CLAUDE_PLUGIN_DATA \
-  nohup node "${CODEX_PLUGIN_DIR%/}/scripts/codex-companion.mjs" \
-  task --fresh --model gpt-6.2-sol --effort xhigh "$(cat /tmp/codex-verify-cc-prompt.txt)" \
-  > "$VLOG" 2>&1 < /dev/null &)
-sleep 10
-grep -q "Thread ready" "$VLOG" || head -10 "$VLOG"
-```
-
-複查固定 `--model gpt-6.2-sol --effort xhigh`（不跟初審 preset，顯式帶 effort 不依賴本機 config.toml）；報告同時記 `requested_model=gpt-6.2-sol` 與 runtime `observed_model`（取不到寫 `UNAVAILABLE`）。
+**Batch 是唯一選項**：batch all 待驗 CC findings into **one** standalone `codex exec` job via `${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-rex.py` inside the `review` Rex session. **Never mutate `~/.codex/config.toml`**.
 
 ```bash
-${PR_REVIEW_PLUGIN_ROOT}/scripts/poll-liveness.sh poll \
-  --pgrep "codex-companion.mjs" --success '\[codex\] Turn complet(ed|ion inferred)' \
-  --stuck 300 --deadline 540 "$VLOG"
-# 0 → tail "$VLOG" 取 JSON verdicts；1 → 續 poll；3 → 不 kill、上報
-# 2（死亡無標記）→ 查 "$VLOG" 尾三分支：(a) 已含通過嚴格 JSON＋必填欄＋ID 集契約的完整結果 → 採用不重跑；
-# (b) 完全無輸出 → 重啟一次（唯一重試）；(c) 有輸出但契約驗不過 → 標 INCONCLUSIVE 不重跑
+RUN_LOG_DIR="${PR_REVIEW_STATE_ROOT:-$HOME/.local/state/pr-review}/runs/${PR_ID}"
+mkdir -p "$RUN_LOG_DIR"
+VLOG="$RUN_LOG_DIR/codex-verify-cc.log"
+VEXIT="$RUN_LOG_DIR/codex-verify-cc.exit"
+VOUT="$RUN_LOG_DIR/codex-verify-cc.out.json"
+VPROMPT="$RUN_LOG_DIR/codex-verify-cc.prompt.txt"
+
+LAUNCH=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-rex.py launch \
+  --tab "codex-verify-${PR_ID}" \
+  --cwd "$REVIEW_ROOT" \
+  --log "$VLOG" \
+  --exit-file "$VEXIT" \
+  --stdin-file "$VPROMPT" \
+  -- codex exec -C "$REVIEW_ROOT" -s read-only --ephemeral --json --skip-git-repo-check \
+     -o "$VOUT" \
+     -c features.memories=false -c features.hooks=false -c 'mcp_servers={}' \
+     -c 'model_reasoning_effort="xhigh"' -)
+VBLOCK=$(printf '%s' "$LAUNCH" | jq -r '.block_id // empty')
+
+python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-rex.py wait \
+  --exit-file "$VEXIT" --log "$VLOG" ${VBLOCK:+--block-id "$VBLOCK"} --timeout 540
 ```
 
-#### Verification Prompt to Codex（寫進 `/tmp/codex-verify-cc-prompt.txt`）
+複查固定以 `-c 'model_reasoning_effort="xhigh"'` 傳遞（不改本機 `config.toml`）；報告同時記 `requested_model` 與 runtime `observed_model`（取不到寫 `UNAVAILABLE`）。`DONE` 後讀 `$VOUT`（或 `$VLOG` 最後一則 `agent_message`）；`DEAD` 且完全無輸出才重啟一次，有輸出但契約驗不過標 `INCONCLUSIVE` 不重跑。
+
+#### Verification Prompt to Codex（寫進 `$VPROMPT`）
 
 ```
 你的角色：對 CC reviewer 的 PR findings 做踢館式 verification。cwd 已是 PR branch HEAD（$REVIEW_ROOT），自由 grep / git show / read file 探索 codebase。

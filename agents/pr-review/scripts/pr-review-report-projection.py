@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["markdown-it-py>=3.0"]
+# ///
 
 import argparse
 import fcntl
@@ -13,8 +17,8 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 
 
-CLAUDE_ROOT = Path(os.environ.get("PR_REVIEW_STATE_ROOT", str(Path.home() / ".claude"))).expanduser()
-REPORT_ROOT = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(CLAUDE_ROOT / "pr-review-reports"))).expanduser().resolve()
+SHARE_ROOT = Path(os.environ.get("PR_REVIEW_SHARE_ROOT", str(Path.home() / ".local" / "share" / "pr-review"))).expanduser()
+REPORT_ROOT = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(SHARE_ROOT / "reports"))).expanduser().resolve()
 REPORT_PATTERNS = (
   ("main", re.compile(r"pr-(\d+)-review\.md")),
   ("audit", re.compile(r"pr-(\d+)-review\.audit\.md")),

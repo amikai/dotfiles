@@ -58,7 +58,7 @@ AUTHORED_DIFF_BASE="${AUTHORED_DIFF_BASE:-$(git -C "$REVIEW_ROOT" merge-base "or
 AUTHORED_FILES=$(git -C "$REVIEW_ROOT" diff --name-only "$AUTHORED_DIFF_BASE...HEAD" 2>/dev/null || true)
 REPO_REMOTE=$(git -C "$REVIEW_ROOT" remote get-url origin 2>/dev/null || true)
 # an unreadable profile counts as no declaration (falls back to openspec)
-AUTHORITY_PROFILE=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-profile.py --remote "$REPO_REMOTE" 2>/dev/null || true)
+AUTHORITY_PROFILE=$(uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-profile.py --remote "$REPO_REMOTE" 2>/dev/null || true)
 AUTHORITY_LIVE=$(printf '%s' "$AUTHORITY_PROFILE" | jq -r '.authority.live[]?' 2>/dev/null || true)
 AUTHORITY_CHANGE=$(printf '%s' "$AUTHORITY_PROFILE" | jq -r '.authority.change[]?' 2>/dev/null || true)
 if [ -n "$AUTHORITY_LIVE$AUTHORITY_CHANGE" ]; then
@@ -109,7 +109,7 @@ When 2.55 has not run (base = trunk), `AUTHORED_FILES` is the full Step 2 file l
 Pass each candidate through the deterministic authority reducer before entering the clause inventory:
 
 ```bash
-printf '%s' "$C4_AUTHORITY_INPUT_JSON" | python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-c4.py resolve-authority > "$C4_AUTHORITY_OUTPUT_JSON"
+printf '%s' "$C4_AUTHORITY_INPUT_JSON" | uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-c4.py resolve-authority > "$C4_AUTHORITY_OUTPUT_JSON"
 ```
 
 `C4_AUTHORITY_INPUT_JSON` supplies `review_root=$REVIEW_ROOT`, `authored_diff_base` = `$AUTHORED_DIFF_BASE`, `review_head` (`HEAD`, required only when the candidate matches `authority.change`), and one contiguous candidate quote/excerpt/path/line range/contract type/changed-flow hint (split separated sentences into separate clause IDs; never join non-contiguous quotes). The reducer reads the repo profile `authority` itself from the review root's origin remote — main passes no glob, and a profile it cannot read counts as no declaration (falls back to openspec). Only `status=RESOLVED` continues:

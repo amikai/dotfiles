@@ -3,7 +3,7 @@
 Step 2.05 已備妥目標與材料，整組只選一次角度（不因目標數增加複製審查）；使用者回覆後把選席與容量裁決寫回同一份 `$PREPARATION_PATH`，**不必重跑整份 prepare**：
 
 ```bash
-PREPARATION_JSON=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py finalize <<JSON
+PREPARATION_JSON=$(uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py finalize <<JSON
 {"preparation_path": "$PREPARATION_PATH",
  "selection": [{"seat": "<matrix cell>", "angle": "<matrix column>"}],
  "adjudication": {"review_set": "accept-incomplete",
@@ -22,7 +22,7 @@ JSON
 - 其餘狀態依狀態回對應原因碼（`cancelled`／`preparation-blocked`／`no-net-diff`／`selection-required`），不放行；若讀到舊版狀態檔缺 `selection` 或 `capacity` 資料時回 `awaiting-confirmation`，不放行。
 
 ```bash
-python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py authorize-dispatch <<JSON
+uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py authorize-dispatch <<JSON
 {"preparation_path": "$PREPARATION_PATH", "confirmation": null}
 JSON
 # allowed:true: confirmed
@@ -32,7 +32,7 @@ JSON
 使用者取消本輪時：
 
 ```bash
-python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py cancel <<JSON
+uv run ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-targets.py cancel <<JSON
 {"preparation_path": "$PREPARATION_PATH"}
 JSON
 # 只刪 helper 自己建立、且經 resolve containment 證明位於 <state_root>/materials/<run_id>/ 的材料；

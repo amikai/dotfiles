@@ -59,7 +59,7 @@
    測試綠燈不等於問題成立：模型自寫重現測試時，常因手捏正式程式寫不出的起始資料、把被查的查詢換成假的，或誤將規格既有設計當成缺陷而產生假陽性。
 5. 範圍與執行者：
    - `implement` 內選第二、三版時，由實作 agent 自己掃描，範圍限本票改到的檔案與它們直接呼叫或被呼叫的程式；受委派的 worker 不再往下派人。
-   - 單獨掃描（`/deep-check` 的狀態與併發項，或使用者說「掃 X 的狀態機」）預設第二版，只產報告不修 code；找到要在規格定案的交錯流程時，在報告的待拍板建議第三版。如果 main 有 Herdr 身分，就照 agent-dispatch Step 0 取得當次派工同意後派 worker 掃；沒有同意或沒有身分時由 main 自己掃，報告寫明掃描者模型。如果要派掃描 worker，就在提出派工同意前讀 `${PR_REVIEW_PLUGIN_ROOT}/references/state-machine-scan-brief-template.md`，配方與 brief 都照它。
+   - 單獨掃描預設第二版，只產報告不修 code；找到要在規格定案的交錯流程時，在報告的待拍板建議第三版。由 main 執行掃描並寫明掃描者模型。
 6. 宣稱邊界：回報結果限定為「在指定模型、假設與步數界限內成立」，明確區分完整窮舉與達上限截斷，不把模型通過直接宣稱為實作絕對無死結；掃描的「沒找到」只代表讀過的範圍內沒找到。
 
 ## 程式碼歷史動機追查
@@ -67,7 +67,7 @@
 只在使用者詢問「這段 code 為什麼寫成這樣」，或準備移除「目的不明、但仍可能承擔契約」的防禦性程式碼（retry、timeout、sleep、特例 guard）時使用；普通功能維護不觸發。
 
 1. 先查局部 Git 證據：用 `git blame -L` 與 `git log -S` 找出引入該段的 commit、PR 編號與票號；commit 已寫明原因且與現況無衝突時直接作答，不預設把所有外部服務查完。
-2. 局部證據不足時才沿抓到的 PR／票號／關鍵字擴查人寫的脈絡（個人專案查 `ccsi` 與 `memory`；公司專案查 Bitbucket PR、Jira 票與 Slack）。
+2. 局部證據不足時才沿抓到的 PR／MR／票號／關鍵字擴查人寫的脈絡（GitHub PR、GitLab MR 或相關專案票務）。
 3. 回報固定分開兩欄：「當初為何加入」（歷史事故或契約；查無記載就寫未知，不假設每個 guard 背後都有事故）與「目前由誰保證」（該不變量現在是否已移往別層或仍由本行承擔），避免把已過期的歷史原因直接當成現在不能刪的理由。
 
 ## 批次評測／Calibration 前導試跑（Pilot 1–2 題）
@@ -92,8 +92,7 @@
 1. CRAP 全 repo 熱點：用「程式碼品質簡單版」第 1 點的工具跑全 repo，依 CRAP 由高到低列前 20 個函式（附複雜度、覆蓋率、`檔名:行號`），給「先重構哪裡」排序；不要求修完。
 2. 全 repo 結構重複：跑 `npx -y jscpd@5.4.2 --min-tokens 50 --reporters json --output <暫存目錄> <原始碼目錄>` 列逐字或近乎逐字的複製；改名後的複製 jscpd 抓不到，再對 CRAP 熱點前 20 個函式各跑一次 `mcp__semble__find_related` 補查。全 repo 的改名複製目前沒有完整工具，報告寫明這個缺口。
 3. 冪等實跑：對會寫入的入口（webhook、排程、會重試的背景工作、migration），在隔離環境用同一輸入跑兩次、或跑到一半中斷後重跑，比對資料前後；不真的扣款、發訊息或寫正式資料。
-4. 記憶波及長尾清查（僅含記憶庫 `~/.claude/memory/` 之環境或指定記憶檔適用）：日常 `memory-ripple` 與每日 `memory-audit` M-1 僅檢視詞界 BM25 日常配額內的前段檔案（最多 6 張葉檔＋2 張索引，於 `--with-scores` 標為 `daily`）；完整版改跑 `bash ${PR_REVIEW_PLUGIN_ROOT}/hooks/memory-ripple.sh --siblings --with-scores <記憶檔絕對路徑>`（輸出四欄 `<分數>\t<leaf|index>\t<daily|tail>\t<絕對路徑>`；若未指定單檔，則取 `~/.claude/logs/memory-ripple-audit.jsonl` 近 30 天 `.fired == true` 的 `.file` 去重後，先以 `find ~/.claude/memory -name "<file>" -not -path '*/archive/*' -not -path '*/.health-reports/*' | head -1` 解析出完整絕對路徑再逐檔執行），不設配額截斷上限，專注檢查第 3 欄為 `tail`（超出日常 6 葉＋2 索引配額）的正分長尾候選是否仍把已推翻的舊前提當成現行有效而漏未更新；明標日期的歷史敘述不列，只產出候選清單（附 `檔名:行號`、BM25 分數、重現指令與建議修法）、不自動改寫任何記憶檔。
-5. 測試套組逐檔／逐測試耗時量測（按需，排查慢測試或評估測試重構提速時使用；Vitest v3+ 適用）：先以 `/usr/bin/time -p` 量一次預設並行全套基線（記 wall 與 `user + sys`），再於 repo 外的暫存目錄放一個最小 Vitest custom reporter（在 `onTestModuleEnd(testModule)` 讀取 `testModule.diagnostic()` 的 `setupDuration`／`collectDuration`／`duration` 與每條非 skipped 測試的 `diagnostic()?.duration`，各印一行 `file_ms <setup+collect+max(0, duration-inTests)> <relativeModuleId>` 與 `test_ms <ms> <relativeModuleId> > <fullName>`），用 `--no-file-parallelism` 不並行跑一輪避免多 worker 互搶 CPU 汙染毫秒數；大型套組優先走 `cloud-sandbox` 外派執行，不在本機卡算力。彙整時把 `file_ms`（檔案環境與 setup 準備）與 `test_ms`（測試本體）拆開排序，先區分「純邏輯測試誤掛重環境（如 jsdom／整套 setup）」、「真實計時器空等」與「語料庫大計算量」三類瓶頸，對候選超標檔補跑 3 輪取中位數確認，只產出排行榜與處置建議、不直接改碼。
+4. 測試套組逐檔／逐測試耗時量測（按需，排查慢測試或評估測試重構提速時使用；Vitest v3+ 適用）：先以 `/usr/bin/time -p` 量一次預設並行全套基線（記 wall 與 `user + sys`），再於 repo 外的暫存目錄放一個最小 Vitest custom reporter（在 `onTestModuleEnd(testModule)` 讀取 `testModule.diagnostic()` 的 `setupDuration`／`collectDuration`／`duration` 與每條非 skipped 測試的 `diagnostic()?.duration`，各印一行 `file_ms <setup+collect+max(0, duration-inTests)> <relativeModuleId>` 與 `test_ms <ms> <relativeModuleId> > <fullName>`），用 `--no-file-parallelism` 不並行跑一輪避免多 worker 互搶 CPU 汙染毫秒數；大型套組優先走 `cloud-sandbox` 外派執行，不在本機卡算力。彙整時把 `file_ms`（檔案環境與 setup 準備）與 `test_ms`（測試本體）拆開排序，先區分「純邏輯測試誤掛重環境（如 jsdom／整套 setup）」、「真實計時器空等」與「語料庫大計算量」三類瓶頸，對候選超標檔補跑 3 輪取中位數確認，只產出排行榜與處置建議、不直接改碼。
 
 ## 全庫設計與一致性檢查
 

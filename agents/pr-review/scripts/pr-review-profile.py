@@ -1,18 +1,23 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0"]
+# ///
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
-
-import yaml
 
 
 SCHEME_REMOTE = re.compile(r"^([a-z][a-z0-9+.-]*)://([^/]+)/(.+)$", re.IGNORECASE)
 SCP_REMOTE = re.compile(r"^[^/@:]+@[^/:]+:(.+)$")
 LIST_FIELDS = ("spec_globs", "conventions_docs")
 AUTHORITY_FIELDS = ("live", "change")
+DEFAULT_SHARE_ROOT = Path(os.environ.get("PR_REVIEW_SHARE_ROOT", str(Path.home() / ".local" / "share" / "pr-review"))).expanduser()
+DEFAULT_PROFILE_PATH = os.environ.get("PR_REVIEW_PROFILE_PATH", str(DEFAULT_SHARE_ROOT / "repos.yaml"))
 
 
 def default():
@@ -41,17 +46,24 @@ def remote_path(remote):
   return None
 
 
-def remote_to_key(remote):
+def remote_to_keys(remote):
   path = remote_path(remote)
   if path is None:
-    return None
+    return ()
   segments = [s for s in path.strip("/").split("/") if s]
   if len(segments) < 2 or any(part in (".", "..") for part in segments):
-    return None
+    return ()
   repo = re.sub(r"\.git$", "", segments[-1])
   if not repo:
-    return None
-  return f"{segments[-2]}/{repo}"
+    return ()
+  full_key = "/".join((*segments[:-1], repo))
+  short_key = f"{segments[-2]}/{repo}"
+  return (full_key,) if full_key == short_key else (full_key, short_key)
+
+
+def remote_to_key(remote):
+  keys = remote_to_keys(remote)
+  return keys[0] if keys else None
 
 
 def as_list(field, value):
@@ -83,6 +95,7 @@ def load_profiles(path):
   profile_path = Path(path).expanduser()
   if not profile_path.is_file():
     return {}
+  import yaml
   try:
     data = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
   except yaml.YAMLError as error:
@@ -96,10 +109,12 @@ def load_profiles(path):
 
 
 def resolve(remote, profile_path):
-  key = remote_to_key(remote)
-  if key is None:
+  keys = remote_to_keys(remote)
+  if not keys:
     return default()
-  entry = load_profiles(profile_path).get(key)
+  profiles = load_profiles(profile_path)
+  entry = next((profiles[k] for k in keys if k in profiles), None)
+  key = keys[0]
   if entry is None:
     return default()
   if not isinstance(entry, dict):
@@ -124,7 +139,7 @@ def resolve(remote, profile_path):
 def main(argv=None):
   parser = argparse.ArgumentParser(description="Resolve /pr-review repo profile from git remote URL")
   parser.add_argument("--remote", default="", help="git remote URL (https, ssh:// or scp-like)")
-  parser.add_argument("--profile", default="~/.claude/pr-review/repos.yaml", help="path to repos.yaml")
+  parser.add_argument("--profile", default=DEFAULT_PROFILE_PATH, help="path to repos.yaml")
   args = parser.parse_args(argv)
   try:
     print(json.dumps(resolve(args.remote, args.profile), ensure_ascii=False))

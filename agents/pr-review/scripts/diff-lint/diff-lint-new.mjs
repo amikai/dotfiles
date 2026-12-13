@@ -14,7 +14,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
+const require = createRequire(
+  process.env.DIFF_LINT_MODULES
+    ? join(process.env.DIFF_LINT_MODULES, 'package.json')
+    : import.meta.url,
+);
 const SELF = fileURLToPath(import.meta.url);
 
 const RULES = Object.freeze({

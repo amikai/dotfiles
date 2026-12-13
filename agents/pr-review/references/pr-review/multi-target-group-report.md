@@ -8,7 +8,7 @@ GROUP_JSON=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-group-report.py 
  "targets": [{"target_identity": "<身分>", "head": "<full SHA>", "base": "<full SHA>",
    "version_state": "current | drifted | unavailable"}],
  "findings": [{"target_identity": "<身分>", "file": "<repo-relative>", "line": 1,
-   "anchor": "<verbatim anchor>", "root_cause": "<normalized>", "source": "cc | codex | gemini | web | spec-compliance",
+   "anchor": "<verbatim anchor>", "root_cause": "<normalized>", "source": "cc | codex | gemini | spec-compliance",
    "strict_liability": false,
    "verification_verdict": "CONFIRMED | REFUTED | PARTIAL | OUT_OF_SCOPE | INCONCLUSIVE | <empty>",
    "verification_evidence": "<current file:line／search evidence>",
@@ -44,7 +44,7 @@ JSON
 GROUP_JSON=$(python3 ${PR_REVIEW_PLUGIN_ROOT}/scripts/pr-review-group-report.py reconcile <<JSON
 {"targets": <prepare 輸出的 targets>, "no_net_diff": <prepare 輸出的 no_net_diff>,
  "findings": [{"target_identity": "<range 身分>", "file": "<T 上 repo-relative>", "line": 1,
-   "anchor": "<verbatim anchor>", "root_cause": "<normalized>", "source": "cc | codex | gemini | web | spec-compliance",
+   "anchor": "<verbatim anchor>", "root_cause": "<normalized>", "source": "cc | codex | gemini | spec-compliance",
    "missing": false, "r_evidence": {"file": "<R 側舊路徑>", "line": 1},
    "code_source": [{"commit": "<40-hex>", "prs": [{"pr": 1, "author": "<login>", "base_ref": "<目的分支>"}]}],
    "introduction": {"status": "confirmed | unconfirmed", "commit": "<40-hex>", "pr": 1, "author": "<login>",

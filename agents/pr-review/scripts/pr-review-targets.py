@@ -1,9 +1,14 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pyyaml>=6.0"]
+# ///
 
 import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,7 +19,7 @@ from pathlib import Path
 
 PROFILE_SCRIPT = Path(__file__).with_name("pr-review-profile.py")
 GITHUB_URL = re.compile(r"^https?://github\.com/([^/\s]+)/([^/\s]+)/pull/(\d+)$")
-BITBUCKET_URL = re.compile(r"^https?://bitbucket\.org/([^/\s]+)/([^/\s]+)/pull-requests/(\d+)$")
+GITLAB_URL = re.compile(r"^https?://([^/\s]+)/(.+?)/-/merge_requests/(\d+)$")
 SCP_REMOTE = re.compile(r"^(?:[^/@:]+@)?([^/:]+):(.+)$")
 BARE_NUMBER = re.compile(r"^\d+$")
 COMMIT_SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -46,7 +51,8 @@ REVIEW_DIFF_OPTIONS = (
 RELATED_PR_FIELDS = (
   "target_identity", "pr", "state", "author", "base_ref", "merge_commit", "merge_first_parent", "head",
 )
-DEFAULT_REPORTS_ROOT = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(Path.home() / ".claude" / "pr-review-reports"))).expanduser()
+DEFAULT_SHARE_ROOT = Path(os.environ.get("PR_REVIEW_SHARE_ROOT", str(Path.home() / ".local" / "share" / "pr-review"))).expanduser()
+DEFAULT_REPORTS_ROOT = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(DEFAULT_SHARE_ROOT / "reports"))).expanduser()
 REPORT_PR_LINE = re.compile(r"^\*\*PR\*\*:.*\((https?://[^)\s]+)\)", re.MULTILINE)
 REPORT_BASIS_LINE = re.compile(r"^\*\*Review input basis\*\*:(.*)$", re.MULTILINE)
 REPORT_VERIFIED = re.compile(r"input_binding:\s*verified\b")
@@ -95,14 +101,19 @@ def remote_identity(remote):
   segments = [segment for segment in path.strip("/").split("/") if segment]
   if len(segments) < 2 or "." not in host:
     return None
-  return host, f"{segments[-2]}/{re.sub(r'\.git$', '', segments[-1])}"
+  repo = re.sub(r"\.git$", "", segments[-1])
+  if not repo:
+    return None
+  return host, "/".join((*segments[:-1], repo))
 
 
-def platform_for_host(host):
+def platform_for_host(host, hint=None):
+  if hint in ("github", "gitlab"):
+    return hint
   if host == "github.com" or host.endswith(".github.com"):
     return "github"
-  if host == "bitbucket.org" or host.endswith(".bitbucket.org"):
-    return "bitbucket"
+  if host == "gitlab.com" or "gitlab" in host:
+    return "gitlab"
   return host
 
 
@@ -110,16 +121,28 @@ def parse_input(item, current_repo):
   if not isinstance(item, dict):
     return None, "AMBIGUOUS_INPUT"
   raw = str(item.get("raw") or "").strip()
-  for pattern, host in ((GITHUB_URL, "github.com"), (BITBUCKET_URL, "bitbucket.org")):
-    match = pattern.match(raw)
-    if match:
-      owner, repo, pr = match.groups()
-      return {
-        "host": host,
-        "platform": platform_for_host(host),
-        "destination_repo": f"{owner}/{repo}",
-        "pr": pr,
-      }, None
+  match = GITHUB_URL.match(raw)
+  if match:
+    owner, repo, pr = match.groups()
+    return {
+      "host": "github.com",
+      "platform": "github",
+      "destination_repo": f"{owner}/{repo}",
+      "pr": pr,
+    }, None
+  match = GITLAB_URL.match(raw)
+  if match:
+    host, group_repo, mr = match.groups()
+    host = host.lower()
+    repo_path = group_repo.strip("/")
+    if not repo_path:
+      return None, "AMBIGUOUS_INPUT"
+    return {
+      "host": host,
+      "platform": "gitlab",
+      "destination_repo": repo_path,
+      "pr": mr,
+    }, None
   if BARE_NUMBER.match(raw):
     if not item.get("named_in_conversation") or not isinstance(current_repo, dict):
       return None, "AMBIGUOUS_INPUT"
@@ -129,7 +152,7 @@ def parse_input(item, current_repo):
     host, repo = identity
     return {
       "host": host,
-      "platform": platform_for_host(host),
+      "platform": platform_for_host(host, current_repo.get("platform")),
       "destination_repo": repo,
       "pr": raw,
     }, None

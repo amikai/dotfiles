@@ -7,8 +7,10 @@ import json
 import os
 import py_compile
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -203,12 +205,14 @@ def check_plugin(name: str, plugin_dir: Path) -> None:
                             if not script_path.is_file():
                                 fail(f"{agy_hooks_path.relative_to(ROOT)}: missing hook script `{m.group(1)}`")
 
-    # Syntax-check all Python files in plugin
-    for py_file in sorted(plugin_dir.rglob("*.py")):
-        try:
-            py_compile.compile(str(py_file), doraise=True)
-        except py_compile.PyCompileError as exc:
-            fail(f"{py_file.relative_to(ROOT)}: Python syntax error ({exc})")
+    # Syntax-check all Python files in plugin without leaving __pycache__ in repo
+    with tempfile.TemporaryDirectory() as pyc_tmp:
+        for py_file in sorted(plugin_dir.rglob("*.py")):
+            try:
+                cfile = Path(pyc_tmp) / f"{py_file.stem}.pyc"
+                py_compile.compile(str(py_file), cfile=str(cfile), doraise=True)
+            except py_compile.PyCompileError as exc:
+                fail(f"{py_file.relative_to(ROOT)}: Python syntax error ({exc})")
 
 
 def run_hook(script: Path, payload: dict) -> dict:
@@ -262,7 +266,7 @@ def check_pr_review_hooks() -> None:
     if out.get("decision") != "allow":
         fail(f"c4-gate agy allow non-C4 failed: {out}")
 
-    reports_root = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(Path.home() / ".claude" / "pr-review-reports")))
+    reports_root = Path(os.environ.get("PR_REVIEW_REPORT_ROOT", str(Path.home() / ".local" / "share" / "pr-review" / "reports")))
 
     # 4. Report write gate: Claude deny final report
     out = run_hook(write_hook, {
@@ -292,11 +296,50 @@ def check_pr_review_hooks() -> None:
         fail(f"write-gate agy allow draft failed: {out}")
 
 
+def check_pr_review_tests() -> None:
+    tests_dir = AGENTS_DIR / "pr-review" / "tests"
+    py_test = tests_dir / "test_pr_review_unit.py"
+    mjs_test = tests_dir / "test_pr_review_codex_set.mjs"
+
+    if py_test.is_file():
+        has_deps = all(
+            __import__("importlib.util").util.find_spec(pkg) is not None
+            for pkg in ("yaml", "jsonschema", "markdown_it")
+        )
+        if has_deps:
+            cmd = [sys.executable, "-B", str(py_test)]
+        elif shutil.which("uv"):
+            cmd = ["uv", "run", str(py_test)]
+        else:
+            fail(f"{py_test.relative_to(ROOT)}: missing pyyaml/jsonschema/markdown-it-py and `uv` not found")
+            cmd = []
+        if cmd:
+            proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
+            if proc.returncode != 0:
+                fail(f"{py_test.relative_to(ROOT)} failed:\n{proc.stderr or proc.stdout}")
+
+    if mjs_test.is_file():
+        node_bin = shutil.which("node")
+        if not node_bin:
+            fail(f"{mjs_test.relative_to(ROOT)}: `node` not found on PATH")
+        else:
+            for mjs_file in sorted((AGENTS_DIR / "pr-review").rglob("*.mjs")):
+                if "node_modules" in mjs_file.parts:
+                    continue
+                chk = subprocess.run([node_bin, "--check", str(mjs_file)], capture_output=True, text=True, check=False)
+                if chk.returncode != 0:
+                    fail(f"{mjs_file.relative_to(ROOT)}: JS syntax error ({chk.stderr.strip()})")
+            proc = subprocess.run([node_bin, "--test", str(mjs_test)], cwd=ROOT, capture_output=True, text=True, check=False)
+            if proc.returncode != 0:
+                fail(f"{mjs_test.relative_to(ROOT)} failed:\n{proc.stderr or proc.stdout}")
+
+
 def main() -> int:
     registered = check_marketplace()
     for name, plugin_dir in registered.items():
         check_plugin(name, plugin_dir)
     check_pr_review_hooks()
+    check_pr_review_tests()
 
     if errors:
         print(f"FAILED: {len(errors)} error(s) found:", file=sys.stderr)
