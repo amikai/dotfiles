@@ -1,0 +1,9 @@
+{
+  "name": "hello-world",
+  "version": "0.1.0",
+  "description": "Experimental hello-world plugin compatible with Agent Plugins, Claude Code, and Antigravity.",
+  "author": {
+    "name": "amikai"
+  },
+  "license": "MIT"
+}

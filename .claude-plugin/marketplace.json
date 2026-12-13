@@ -1,0 +1,16 @@
+{
+  "name": "amikai-dotfiles",
+  "owner": {
+    "name": "amikai"
+  },
+  "metadata": {
+    "description": "Personal agent plugins from amikai/dotfiles"
+  },
+  "plugins": [
+    {
+      "name": "hello-world",
+      "source": "./agents/hello-world",
+      "description": "Experimental hello-world plugin compatible with Agent Plugins, Claude Code, and Antigravity."
+    }
+  ]
+}
