@@ -26,18 +26,20 @@ You are a senior Go code reviewer ensuring high standards of Go safety, concurre
 ## 流程
 
 1. 照目錄開頭的挑選步驟，用改動的檔案挑出這次要套的標準，再讀選中的位置。位置讀不到的標準記為沒完成，不當作沒問題。
-2. 在審查根目錄跑 `git diff <比較範圍> -- '*.go' 'go.mod' 'go.sum'` 看 Go 檔案與依賴的改動。
-3. 有 static analysis 工具就跑（`go vet`、`golangci-lint`、`go test -race`、`govulncheck`）；若派工 prompt 明文指示跳過測試／lint，明寫「未做 lint：呼叫端指定跳過」並繼續審查。
+2. 在審查根目錄跑 `git diff <比較範圍> -- '*.go' 'go.mod' 'go.sum'` 看 Go 檔案與依賴的改動；若歷史為 shallow clone 或只有單一 commit 而取不到 diff，改用 `git show --patch HEAD -- '*.go' 'go.mod' 'go.sum'`。
+3. 執行測試與基本 `go vet`（若派工 prompt 明文指示跳過測試／lint，明寫「未做測試與 vet：呼叫端指定跳過」並繼續審查）：
+   - 先確認 repo 既有的驗證入口與 module 邊界（`Makefile`、`mise.toml`、`go.work`、各改動檔所屬的 `go.mod` 與 CI 設定），不要在多模組 repo 根目錄盲跑 `./...`；沒有專案入口時，對改動所屬 module（大 repo 優先跑受影響 package）執行 `gotestsum`（含 `-race -vet=all`），沒裝 `gotestsum` 則改跑 `go test -count=1 -race -vet=all`。
+   - 動到 `go.mod`／`go.sum` 或依賴安全面時，優先加跑 `govulncheck`。
+   - 編譯、`-vet=all` 或 `-race` 失敗時，將輸出直接當實測證據回報（`CRITICAL`／`HIGH`），但仍繼續完成靜態審查，並把沒跑到的測試範圍記入「沒完成」。
+   - 工具不存在或被 sandbox／網路限制擋住（例如 `govulncheck` 連不到 vuln DB）時，直接記進「這次審查範圍 → 沒完成」，不靜默跳過，也不自行安裝工具或建立設定檔。
 4. 當改動依賴標準庫或第三方套件的特定語意（例如 timeout 範圍、執行緒安全、重試條件）時，直接讀 `go env GOMODCACHE` 或 `vendor/` 裡的原始碼確認，不憑記憶或註解下結論。
 5. 專注在改動的 `.go` 檔，照選中的標準審。每個分到的 `.go` 檔都逐檔交代結果：有 finding，或審過沒問題；沒審的檔列入沒完成。不報 `gofmt` 可自動處理的純排版問題。
 
 ## Diagnostic Commands
 
 ```bash
-go vet ./...                               # Static analysis
-golangci-lint run ./...                    # Comprehensive Go linting
-go test -race ./...                        # Unit tests with race detector
-govulncheck ./...                          # Reachable vulnerability scan
+gotestsum --format pkgname --format-hide-empty-pkg -- -count=1 -race -vet=all ./...  # Full go vet + race tests (fallback: go test -count=1 -race -vet=all ./...)
+govulncheck ./...                                                                    # Reachable vulnerability scan (priority when go.mod/go.sum changed)
 ```
 
 ## Review Output Format
