@@ -1,33 +1,27 @@
 # pr-review
 
-Multi-axis adversarial PR and MR review plugin for Claude Code, Antigravity (`agy`), and Codex CLI.
+Multi-seat pull request review plugin packaged in the `agent-plugins.org` layout with native Antigravity (`agy`) subagents and `PreToolUse` hook, plus caller-aware external CLI seats (`claude -p`, `codex`, `agy -p`).
 
 ## Source
 
-Adapted from [GGGODLIN/gggodlin-cc-harness](https://github.com/GGGODLIN/gggodlin-cc-harness) (commit `bdd1135`).
+Adapted from [charliie-dev/kura](https://github.com/charliie-dev/kura) `plugins/pr-review` (commit `c2d3d97`, MIT), which itself adapts [GGGODLIN/gggodlin-cc-harness](https://github.com/GGGODLIN/gggodlin-cc-harness) (MIT).
 
-Third-party attributions and licenses remain in [LICENSE](./LICENSE) and [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+Upstream licenses remain in [LICENSE-kura](./LICENSE-kura), [LICENSE-gggodlin-cc-harness](./LICENSE-gggodlin-cc-harness), and per-file `*.LICENSE*` notices.
 
-## Features and environment fit
+## Packaging and runtime changes from kura
 
-- **Callers**: works from Claude Code (`Agent`), Antigravity (`invoke_subagent`), and Codex CLI (dispatches Claude-side seats via `claude -p` in Rex).
-- **Platforms**: supports GitHub (`gh`) PRs and GitLab (`glab`) MRs, including self-hosted GitLab hosts and nested subgroups. Post-merge `--merged` range mode supports GitHub only.
-- **External seats via `rex`**: opens tabs inside the dedicated `review` Rex session for `codex review` (neutral), standalone `codex exec` (adversarial), `agy -p --model gemini-4-neon-high` (Gemini Pro), and `agy -p --model gemini-4-hydrogen-high` (Gemini Flash). Never edits `~/.codex/config.toml`.
-- **Mechanical axes**: runs `sem-pr-blast-radius.sh` when `sem` is installed (skips silently otherwise), `react-doctor` via `npx` for React files, and `diff-lint-new.mjs` with auto-installed npm cache under `~/.local/state/pr-review/diff-lint`.
-- **Runtime paths**: stores state and logs under `~/.local/state/pr-review/`, and reports, `repos.yaml`, `calibration/`, and `failure-modes.md` under `~/.local/share/pr-review/`.
+- Dropped `plugin.toml`, `.claude-plugin/`, `.antigravity-plugin/`, `hooks/_kura_run.py`, `hooks/hooks.json`, and generated `agy/`, `codex/`, `pi/` directories.
+- Added root `plugin.json` (`agent-plugins.org` 1.0.0 schema) and converted all 5 `agents/*.md` subagents directly to native Antigravity format (`model: inherit`, `subagent: true`, `mainAgent: false`, `read_file`/`run_command` tools, and `read_file`-backed `review-method` loading).
+- Rewrote `hooks/pr_review_report_write_gate.py` and root `hooks.json` as a native Antigravity `PreToolUse` hook (`toolCall` / `{"decision": "allow" | "deny"}`) without `_kura_run.py`.
+- Added automatic orchestrator caller detection in `pr-review-targets.py seats` (`agy`, `claude`, `codex`, `pi`), added headless `claude -p` external seats (`pr-review-claude.py`: `Claude Opus` / `Claude Sonnet`), switched Gemini external seats (`pr-review-gemini.py`) to `agy -p` (`gemini-4-neon-high` / `gemini-4-hydrogen-high`), made `Codex adversarial` standalone via bundled `review-findings-schema.json`, and added GitLab MR support (including self-hosted hosts and nested subgroups).
 
 ## Install
 
 ```sh
-# Claude Code
-claude plugin install pr-review --marketplace https://github.com/amikai/dotfiles
-
 # Antigravity (agy)
 agy plugin install https://github.com/amikai/dotfiles/tree/master/agents/pr-review
 
-# Codex CLI (preserves relative path to plugin scripts and standards)
+# Codex CLI
 mkdir -p ~/.agents/skills
 ln -sfn "$PWD/agents/pr-review/skills/pr-review" ~/.agents/skills/pr-review
 ```
-
-Run `script/agents.sh` (or `mise run agents`) to link the Codex skill alongside your other global skills.

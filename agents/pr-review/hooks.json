@@ -1,27 +1,13 @@
 {
-  "pr-review-c4-dispatch-gate": {
-    "PreToolUse": [
-      {
-        "matcher": "invoke_subagent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ./hooks/pr-review-c4-dispatch-gate.py",
-            "timeout": 15
-          }
-        ]
-      }
-    ]
-  },
   "pr-review-report-write-gate": {
     "PreToolUse": [
       {
-        "matcher": "write_file|edit_file",
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ./hooks/pr-review-report-write-gate.py",
-            "timeout": 15
+            "command": "python3 ./hooks/pr_review_report_write_gate.py",
+            "timeout": 10
           }
         ]
       }

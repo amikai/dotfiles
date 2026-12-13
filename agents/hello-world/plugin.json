@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "hello-world",
   "version": "0.1.0",
-  "description": "Experimental hello-world plugin compatible with Agent Plugins, Claude Code, and Antigravity.",
+  "description": "Experimental hello-world plugin following the Agent Plugins specification.",
   "author": {
     "name": "amikai"
   }
