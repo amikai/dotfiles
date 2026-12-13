@@ -7,7 +7,7 @@ metadata:
   upstream-pinned: 7739eaed7f8f3915437a8def198a6d0d7206dbc7
 ---
 
-<!-- Adapted from gggodlin-cc-harness `skills/grill-me` (MIT License, Copyright (c) 2026 GGGODLIN), originally derived from mattpocock/skills `skills/productivity/grilling/SKILL.md` (7739eaed, MIT License, Copyright (c) 2026 Matt Pocock) with product-layer forcing questions condensed from gstack `/office-hours` (MIT License, Copyright (c) 2026 Garry Tan). -->
+<!-- Derived from mattpocock/skills `skills/productivity/grilling/SKILL.md` (7739eaed, MIT License, Copyright (c) 2026 Matt Pocock), with product-layer forcing questions condensed from gstack `/office-hours` (MIT License, Copyright (c) 2026 Garry Tan). -->
 
 # Grill Me
 
@@ -35,7 +35,7 @@ Finding _facts_ is your job, never mine. When a frontier question needs a fact f
 
 If a decision belongs to a third party (such as a PM, designer, or coworker), propose drafting a short questionnaire for them; wait for my confirmation before drafting it, and never send it on my behalf.
 
-If the target project maintains a glossary or architecture decision records (such as `GLOSSARY.md`, `docs/adr/`, or `openspec/decisions/`), the first time a newly crystallized term or architectural trade-off needs recording during the session, invoke `domain-modeling` and record it per its rules.
+If the target project maintains a glossary or architecture decision records (such as `GLOSSARY.md` or `docs/adr/`), the first time a newly crystallized term or architectural trade-off needs recording during the session, invoke `domain-modeling` and record it per its rules.
 
 If I say 訪談我 or 一題一題來 (or ask for one question at a time), switch from batched rounds to one question at a time.
 
