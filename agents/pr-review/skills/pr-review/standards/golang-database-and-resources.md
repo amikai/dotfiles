@@ -6,7 +6,7 @@ Go 的資料庫存取、連線與檔案資源釋放，以及熱路徑配置檢�
 
 ## 適用
 
-角色：`go-reviewer`。改動含 `database/sql`、`sqlx`、`pgx`、HTTP response body、檔案／socket 資源生命週期，或在迴圈／HTTP handler 熱路徑中做編譯、序列化或查詢。
+角色：`language-reviewer`。改動含 `database/sql`、`sqlx`、`pgx`、HTTP response body、檔案／socket 資源生命週期，或在迴圈／HTTP handler 熱路徑中做編譯、序列化或查詢。
 
 ## 檢查項（CRITICAL）
 

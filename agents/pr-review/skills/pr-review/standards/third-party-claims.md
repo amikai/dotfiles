@@ -2,7 +2,7 @@
 
 # third-party-claims
 
-對第三方平台或目前程式碼現況的宣稱必須帶查證，不憑記憶。這份是搬遷前 code-reviewer、typescript-reviewer、security-reviewer、architecture-critic 四份定義檔逐字相同那一段的唯一正本；任何角色要引用，指向本檔即可。
+對第三方平台或目前程式碼現況的宣稱必須帶查證，不憑記憶。這份是 code-reviewer、language-reviewer、security-reviewer、architecture-critic 共用的唯一正本；任何角色要引用，指向本檔即可。
 
 ## 適用
 

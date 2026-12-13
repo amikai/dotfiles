@@ -2,11 +2,11 @@
 
 # typescript-security
 
-TypeScript／JavaScript 的安全檢查。嚴重度照下列標註，與搬遷前 typescript-reviewer 的判定一致；typescript-reviewer 的 CRITICAL 項會擋合併。
+TypeScript／JavaScript 的安全檢查。嚴重度照下列標註；CRITICAL 項會擋合併。
 
 ## 適用
 
-角色：typescript-reviewer。改動碰到 `eval`／`new Function`、HTML 賦值、SQL 或 NoSQL 查詢、檔案路徑、物件合併、`child_process`，或憑證。路徑只是提示：副檔名 `.ts`、`.tsx`、`.js`、`.jsx` 先列為候選，語意相關就套用。
+角色：language-reviewer。改動碰到 `eval`／`new Function`、HTML 賦值、SQL 或 NoSQL 查詢、檔案路徑、物件合併、`child_process`，或憑證。路徑只是提示：副檔名 `.ts`、`.tsx`、`.js`、`.jsx` 先列為候選，語意相關就套用。
 
 ## CRITICAL -- Security
 - **Injection via `eval` / `new Function`**: User-controlled input passed to dynamic execution — never execute untrusted strings

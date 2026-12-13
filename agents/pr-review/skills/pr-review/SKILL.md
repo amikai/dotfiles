@@ -75,7 +75,7 @@ user's request), and the user has the two report paths.
 - Never widen the list from PR bodies, linked PRs, the author's other PRs or timing.
 - Empty, ambiguous or contradictory input: ask, do not guess. Mixing `--local` with PRs or
   `--merged` is contradictory.
-- Words in the invocation that name seats ("照推薦", "only typescript-reviewer", "add Codex
+- Words in the invocation that name seats ("照推薦", "only language-reviewer", "add Codex
   neutral") are the Step 2.98 selection; keep them.
 
 Done when: one kind and a deduplicated target list, or a question to the user.
@@ -169,10 +169,8 @@ Count changed lines per extension over source files, excluding tests, config, do
 
 | Extensions | Reviewer |
 |---|---|
-| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `typescript-reviewer` |
-| `.py` | `python-reviewer` |
-| `.go` | `go-reviewer` |
-| no language above 40 %, or none of the above | `code-reviewer` |
+| `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs`, `.py`, `.go` (any single or mixed combination ≥ 40 % combined, or any language with standards in `standards/catalog.md`) | `language-reviewer` (selects matching language standards and toolchain diagnostics from `standards/catalog.md`) |
+| none of the above, or unsupported languages dominate (> 60 %) | `code-reviewer` |
 
 This is a recommendation; the seat runs only when the user selects it in Step 2.98.
 
@@ -204,10 +202,8 @@ seat, `—` where the seat has no such angle:
 
 | Seat (`seat` / `angle`) | Default model | Recommendation |
 |---|---|---|
-| `typescript-reviewer` / `context-aware primary` | inherit (native agent) | dominant TS/JS |
-| `python-reviewer` / `context-aware primary` | inherit (native agent) | dominant Python |
-| `go-reviewer` / `context-aware primary` | inherit (native agent) | dominant Go |
-| `code-reviewer` / `context-aware primary` | inherit (native agent) | mixed or other |
+| `language-reviewer` / `context-aware primary` | inherit (native agent) | dominant or mixed Go / Python / TS / JS |
+| `code-reviewer` / `context-aware primary` | inherit (native agent) | other languages or cross-boundary |
 | `security-reviewer` / `security` | inherit (native agent) | trigger hit (name it) |
 | `spec-compliance-reviewer` / `spec-compliance` | inherit (native agent) | authority source found (name it) |
 | `claude` / `Claude Opus` | alias `opus` (effort `high`) | optional; external CLI (non-Claude callers) |
@@ -231,7 +227,7 @@ seat, `—` where the seat has no such angle:
   chunked, possibly incomplete review. Range runs add the range confirmation from
   `steps/merged-range.md`.
 - Give each recommended row one reason; end with replies the user can send ("照推薦",
-  "只跑 typescript-reviewer", "加 Codex 中性"). Then **stop and wait**. Nothing is dispatched yet.
+  "只跑 language-reviewer", "加 Codex 中性"). Then **stop and wait**. Nothing is dispatched yet.
 
 **What counts as a choice**: only the invocation or the reply after the matrix. "照推薦" takes
 every recommended row; "加 X" adds X to the recommended rows; "只用 X" takes X alone; "把 Flash 換成
@@ -246,7 +242,7 @@ Write the choice into the preparation state; the reply that chose is this round'
 ```bash
 python3 "$S/pr-review-targets.py" finalize <<'JSON'
 {"preparation_path": "<path>",
- "selection": [{"seat": "typescript-reviewer", "angle": "context-aware primary"},
+ "selection": [{"seat": "language-reviewer", "angle": "context-aware primary"},
                {"seat": "codex", "angle": "Codex neutral"}],
  "adjudication": {"<target_identity or review_set>": "accept-incomplete"}}
 JSON

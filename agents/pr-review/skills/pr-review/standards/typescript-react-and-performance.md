@@ -2,11 +2,11 @@
 
 # typescript-react-and-performance
 
-React／Next.js、效能與一般慣例檢查。嚴重度照下列標註，與搬遷前 typescript-reviewer 的判定一致。
+React／Next.js、效能與一般慣例檢查。嚴重度照下列標註。
 
 ## 適用
 
-角色：typescript-reviewer。改動碰到 React 或 Next.js 元件、hooks、render 內的物件與陣列、迴圈內的查詢、套件匯入，或 `console.log`、魔術數字、命名。路徑只是提示：`.tsx`、`.jsx` 先列為候選，語意相關就套用。
+角色：language-reviewer。改動碰到 React 或 Next.js 元件、hooks、render 內的物件與陣列、迴圈內的查詢、套件匯入，或 `console.log`、魔術數字、命名。路徑只是提示：`.tsx`、`.jsx` 先列為候選，語意相關就套用。
 
 ## MEDIUM -- React / Next.js (when applicable)
 - **Missing dependency arrays**: `useEffect`/`useCallback`/`useMemo` with incomplete deps — use exhaustive-deps lint rule

@@ -114,6 +114,54 @@ class CcGroupFlowTest(LocalPlanBase):
         )
         self.assertEqual(plan["dispatches"], [])
 
+    def test_plan_and_reduce_support_language_reviewer_alongside_code_reviewer(self):
+        run_json(
+            TARGETS,
+            "finalize",
+            {
+                "preparation_path": self.path,
+                "selection": [
+                    {"seat": "language-reviewer", "angle": "context-aware primary"},
+                    {"seat": "code-reviewer", "angle": "context-aware primary"},
+                ],
+            },
+        )
+        _, plan = run_json(
+            FLOW, "plan", {"preparation_path": self.path, "confirmation": "go"}
+        )
+        self.assertEqual(plan["status"], "READY", plan)
+        self.assertEqual(
+            [(item["seat"], item["angle"]) for item in plan["dispatches"]],
+            [
+                ("language-reviewer", "context-aware primary"),
+                ("code-reviewer", "context-aware primary"),
+            ],
+        )
+        _, result = run_json(
+            FLOW,
+            "reduce",
+            {
+                "preparation_path": self.path,
+                "confirmation": "go",
+                "responses": [
+                    {
+                        "status": "ok",
+                        "findings": [],
+                        "accounted_files": self.accounted("src/one.py", "src/two.py"),
+                    },
+                    {
+                        "status": "ok",
+                        "findings": [],
+                        "accounted_files": self.accounted("src/one.py", "src/two.py"),
+                    },
+                ],
+                "repair_seat": "language-reviewer",
+            },
+        )
+        self.assertEqual(result["status"], "COMPLETE", result)
+        self.assertEqual(result["coverage"]["state"], "COMPLETE")
+        self.assertEqual(result["failed_seats"], [])
+
     def test_reduce_counts_coverage_for_local_targets_and_writes_the_ledger(self):
         responses = [
             {

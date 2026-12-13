@@ -6,7 +6,7 @@ Go 的空值安全、數值與型別防呆、錯誤處理鏈，以及對第三�
 
 ## 適用
 
-角色：`go-reviewer`。改動含 `**/*.go` 的指標、interface、slice／map 操作、數值轉型、錯誤處理或第三方套件呼叫。
+角色：`language-reviewer`。改動含 `**/*.go` 的指標、interface、slice／map 操作、數值轉型、錯誤處理或第三方套件呼叫。
 
 ## 檢查項（CRITICAL）
 

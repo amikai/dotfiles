@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: "Expert cross-boundary code reviewer for quality, security, and maintainability. Use for cross-repository, cross-language, cross-module, public-contract, integration-wiring changes, or when no language reviewer exists. Do not use redundantly for a local single-language diff already covered by python-reviewer, typescript-reviewer, or go-reviewer."
+description: "Expert cross-boundary code reviewer for quality, security, and maintainability. Use for cross-repository, cross-language, cross-module, public-contract, integration-wiring changes, or when no matching language standard exists in standards/catalog.md. Do not use redundantly for a local diff already covered by language-reviewer."
 model: inherit
 subagent: true
 mainAgent: false

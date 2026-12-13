@@ -6,7 +6,7 @@ Go 的 goroutine 生命週期、channel 所有權、同步原語、context 傳�
 
 ## 適用
 
-角色：`go-reviewer`。改動含 `go func`、`chan`、`select`、`sync.*`、`errgroup`、`context.Context`、in-memory cache／session store，或在請求處理迴圈內執行同步 RPC／HTTP／等待。
+角色：`language-reviewer`。改動含 `go func`、`chan`、`select`、`sync.*`、`errgroup`、`context.Context`、in-memory cache／session store，或在請求處理迴圈內執行同步 RPC／HTTP／等待。
 
 ## 致命並行與快取一致缺陷（CRITICAL）
 

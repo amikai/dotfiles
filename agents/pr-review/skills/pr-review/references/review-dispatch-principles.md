@@ -6,7 +6,7 @@
 
 ## 審查範圍：派給內容 reviewer 一定帶三欄
 
-內容 reviewer（code-reviewer、typescript-reviewer、python-reviewer、go-reviewer、security-reviewer）的派工內容一定帶：
+內容 reviewer（code-reviewer、language-reviewer、security-reviewer）的派工內容一定帶：
 
 1. 審查根目錄
 2. 審查對象
@@ -21,7 +21,7 @@
 底線只套在審程式碼正確性與品質的審查。如果這次是這類審查，就在派工前確認下面兩件事都排進去：
 
 - 套用 `standards/must-report.md` 的必報清單。
-- 至少一個對應改動語言的 reviewer 完整審完分到的每個檔。語言對照直接用 pr-review `SKILL.md` 的「Primary Language Reviewer (recommendation only)」表：TS／JS 為主用 typescript-reviewer，Python 為主用 python-reviewer，Go 為主用 go-reviewer，沒有主要語言或不在表內時用該表的後備 code-reviewer。
+- 至少一個對應改動語言的 reviewer 完整審完分到的每個檔。語言對照直接用 pr-review `SKILL.md` 的「Primary Language Reviewer (recommendation only)」表：屬於 `standards/catalog.md` 有語言標準的語言（含混寫）用 `language-reviewer`（自行依目錄挑對應語言與工具鏈標準），不在表內或非支援語言為主時用該表的後備 `code-reviewer`。
 
 「完成」看實際審完，不看派出。下列任一種都回報「底線未完成」，不能寫成已滿足：
 

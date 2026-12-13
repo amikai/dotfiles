@@ -2,7 +2,7 @@
 
 # python-security
 
-Python 程式碼的安全檢查。嚴重度照下列標註，與搬遷前 python-reviewer 的判定一致。
+Python 程式碼的安全檢查（角色：language-reviewer）。嚴重度照下列標註。
 
 ## 適用
 

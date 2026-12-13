@@ -6,7 +6,7 @@ Go 程式碼的安全檢查。安全類 finding 的最終嚴重度須配合 `ref
 
 ## 適用
 
-角色：`go-reviewer`。改動碰到 SQL、`os/exec`、檔案路徑、`net/http`、TLS、加密／隨機數、HTML 模板、認證授權或外部輸入。路徑 `auth`、`api`、`handler`、`middleware`、`db`、`crypto` 先列候選，語意相關即套用。
+角色：`language-reviewer`。改動碰到 SQL、`os/exec`、檔案路徑、`net/http`、TLS、加密／隨機數、HTML 模板、認證授權或外部輸入。路徑 `auth`、`api`、`handler`、`middleware`、`db`、`crypto` 先列候選，語意相關即套用。
 
 ## 檢查項（CRITICAL）
 

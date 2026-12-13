@@ -1,6 +1,6 @@
 # Native reviewer seats: prompts, chunks, consolidation
 
-Covers the selected primary reviewer (`typescript-reviewer`, `python-reviewer`, `go-reviewer` or `code-reviewer`)
+Covers the selected primary reviewer (`language-reviewer` or `code-reviewer`)
 and `security-reviewer`. `spec-compliance-reviewer` gets a packet instead (`steps/spec-axis.md`).
 Subagent calls: use `invoke_subagent` with `TypeName` = the seat name (on Claude Code: `Agent` with
 `subagent_type`); agents inherit the active session model.
@@ -104,7 +104,7 @@ and tell reviewers to read every listed file to EOF first. Never a summary.
 
 ## Consolidating Claude findings
 
-- Same file:line and same concern from two seats: keep one, tag both (`[typescript-reviewer +
+- Same file:line and same concern from two seats: keep one, tag both (`[language-reviewer +
   security-reviewer]`), keep the higher severity, note a severity disagreement in 備註.
 - Every finding keeps its source tag. Nothing is dropped, only deduplicated.
 - `OPEN_QUESTION` blocks (from `standards/change-integrity.md`) are not findings. Merge questions

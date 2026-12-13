@@ -2,7 +2,7 @@
 
 # react-and-backend-patterns
 
-React／Next.js 與 Node.js 後端的一般檢查（code-reviewer 版本）。嚴重度照下列標註，與搬遷前 code-reviewer 的判定一致；typescript-reviewer 自己的 React 與 Node 檢查在 typescript 開頭的主題組，嚴重度不同，不混用。
+React／Next.js 與 Node.js 後端的一般檢查（code-reviewer 版本）。嚴重度照下列標註，與 code-reviewer 的判定一致；language-reviewer（TypeScript）的 React 與 Node 檢查在 typescript 開頭的主題組，嚴重度不同，不混用。
 
 ## 適用
 

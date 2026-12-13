@@ -6,7 +6,7 @@ Go 測試正確性、慣用寫法與介面設計。純排版（`gofmt`／`goimpo
 
 ## 適用
 
-角色：`go-reviewer`。改動含 `*_test.go` 或 Go 公開型別、interface、`init()` 與套件結構。
+角色：`language-reviewer`。改動含 `*_test.go` 或 Go 公開型別、interface、`init()` 與套件結構。
 
 ## 檢查項（HIGH）
 

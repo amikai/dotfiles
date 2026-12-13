@@ -2,7 +2,7 @@
 
 # finding-discipline
 
-提出 finding 前的查證紀律：宣稱「缺 X」「該處理 Y」前先搜，再附搜尋證據。內容整理自搬遷前 code-reviewer、typescript-reviewer 兩份定義檔的同名段落，以及 security-reviewer 的 Context-Gathering Discipline；各角色的差異留在「角色分支」，嚴重度與合併判定不在本檔，各角色照自己的定義檔。
+提出 finding 前的查證紀律：宣稱「缺 X」「該處理 Y」前先搜，再附搜尋證據。內容整理自 code-reviewer、language-reviewer 的同名段落，以及 security-reviewer 的 Context-Gathering Discipline；各角色的差異留在「角色分支」，嚴重度與合併判定不在本檔，各角色照自己的定義檔。
 
 ## 適用
 
@@ -34,8 +34,8 @@ Scope exclusions (this rule does NOT apply to):
 
 角色分支（只對該角色多一條例外，其他角色不套）：
 - code-reviewer：Cross-file trust-boundary security issues requiring architectural reasoning
-- typescript-reviewer：Type-system violations detectable by `tsc` (already covered by diagnostic commands)
-- go-reviewer：Compile-time type or `go vet` violations detectable by the Go toolchain (already covered by diagnostic commands)
+- language-reviewer（TypeScript）：Type-system violations detectable by `tsc` (already covered by diagnostic commands)
+- language-reviewer（Go）：Compile-time type or `go vet` violations detectable by the Go toolchain (already covered by diagnostic commands)
 
 Rationale: false-positive findings from insufficient context waste review cycles and erode trust. Search-before-flag raises the bar to real problems only.
 
@@ -50,7 +50,7 @@ Report issues you would defend in review; skip the rest.
 
 ## 角色分支：security-reviewer
 
-角色：security-reviewer。搬遷前 security-reviewer 有自己的 Context-Gathering Discipline，觸發條件、舉證內容與「已受保護」的處理比上面的通用版更嚴，這些只對 security-reviewer 套用，不擴大到其他角色。上面「角色分支」兩條例外（code-reviewer 的跨檔信任邊界、typescript-reviewer 的 `tsc` 可抓型別錯誤）不適用 security-reviewer；上面的範圍排除（diff 內可見的邏輯錯誤、typo、風格）也不放寬下列「缺 X」類 finding，這類一律先搜，唯一跳過搜尋的是必報清單第二層。
+角色：security-reviewer。搬遷前 security-reviewer 有自己的 Context-Gathering Discipline，觸發條件、舉證內容與「已受保護」的處理比上面的通用版更嚴，這些只對 security-reviewer 套用，不擴大到其他角色。上面「角色分支」例外（code-reviewer 的跨檔信任邊界、language-reviewer 的 `tsc`／`go vet` 可抓型別錯誤）不適用 security-reviewer；上面的範圍排除（diff 內可見的邏輯錯誤、typo、風格）也不放寬下列「缺 X」類 finding，這類一律先搜，唯一跳過搜尋的是必報清單第二層。
 
 Before flagging security findings of the form "missing validation" / "no auth check" / "unsanitized input" / "missing rate limit" / "no CSRF protection", you MUST verify the control is actually absent by searching the codebase first. Framework defaults, upstream middleware, and cross-cutting guards often provide protection that isn't visible in the changed file.
 

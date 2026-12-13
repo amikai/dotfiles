@@ -2,11 +2,11 @@
 
 # typescript-node-and-dependencies
 
-Node.js 邊界檢查與 `package.json` 依賴衛生。嚴重度照下列標註，與搬遷前 typescript-reviewer 的判定一致。
+Node.js 邊界檢查與 `package.json` 依賴衛生。嚴重度照下列標註。
 
 ## 適用
 
-角色：typescript-reviewer。改動碰到 request handler、檔案 I/O、外部資料輸入、`process.env`、模組系統（ESM／CommonJS），或 diff 含 `package.json`。路徑只是提示：`package.json` 與 server 端 `.ts`／`.js` 先列為候選，語意相關就套用。
+角色：language-reviewer。改動碰到 request handler、檔案 I/O、外部資料輸入、`process.env`、模組系統（ESM／CommonJS），或 diff 含 `package.json`。路徑只是提示：`package.json` 與 server 端 `.ts`／`.js` 先列為候選，語意相關就套用。
 
 ## HIGH -- Node.js Specifics
 - **Synchronous fs in request handlers**: `fs.readFileSync` blocks the event loop — use async variants

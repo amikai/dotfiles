@@ -6,7 +6,7 @@
 
 ## 適用
 
-角色：code-reviewer、typescript-reviewer、python-reviewer、go-reviewer。被審的 repo 有 `CLAUDE.md` 或 project rules。
+角色：code-reviewer、language-reviewer。被審的 repo 有 `CLAUDE.md` 或 project rules。
 
 When available, also check project-specific conventions from `CLAUDE.md` or project rules:
 

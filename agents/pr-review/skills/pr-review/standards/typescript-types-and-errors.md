@@ -2,11 +2,11 @@
 
 # typescript-types-and-errors
 
-TypeScript／JavaScript 的型別安全、非同步正確性、錯誤處理與慣用寫法。嚴重度照下列標註，與搬遷前 typescript-reviewer 的判定一致；HIGH 項會擋合併。
+TypeScript／JavaScript 的型別安全、非同步正確性、錯誤處理與慣用寫法。嚴重度照下列標註；HIGH 項會擋合併。
 
 ## 適用
 
-角色：typescript-reviewer。改動碰到 `any`、型別斷言、`tsconfig.json`、`async`／`await`、Promise、`try`／`catch`、`JSON.parse`、`throw`、模組層狀態或回呼風格程式碼。路徑只是提示：副檔名 `.ts`、`.tsx`、`.js`、`.jsx` 先列為候選，語意相關就套用。
+角色：language-reviewer。改動碰到 `any`、型別斷言、`tsconfig.json`、`async`／`await`、Promise、`try`／`catch`、`JSON.parse`、`throw`、模組層狀態或回呼風格程式碼。路徑只是提示：副檔名 `.ts`、`.tsx`、`.js`、`.jsx` 先列為候選，語意相關就套用。
 
 ## HIGH -- Type Safety
 - **`any` without justification**: Disables type checking — use `unknown` and narrow, or a precise type
