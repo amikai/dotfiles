@@ -1,0 +1,30 @@
+{
+  "pr-review-c4-dispatch-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/pr-review-c4-dispatch-gate.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "pr-review-report-write-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/pr-review-report-write-gate.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
