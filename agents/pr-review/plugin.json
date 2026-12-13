@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pr-review",
   "version": "0.1.0",
-  "description": "Multi-seat pull request review: pr-review and review-method skills, reviewer subagents (code, Python, TypeScript, security, spec compliance), and an Antigravity PreToolUse write gate.",
+  "description": "Multi-seat pull request review: pr-review and review-method skills, reviewer subagents (code, Go, Python, TypeScript, security, spec compliance), and an Antigravity PreToolUse write gate.",
   "author": {
     "name": "amikai"
   }

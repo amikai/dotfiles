@@ -6,7 +6,7 @@
 
 ## 適用
 
-角色：code-reviewer、typescript-reviewer、python-reviewer。任何語言、任何 repo。各段有自己的觸發條件，沒觸發的段在「這次審查範圍」歸到「相關但沒套用」並寫一句原因。
+角色：code-reviewer、typescript-reviewer、python-reviewer、go-reviewer。任何語言、任何 repo。各段有自己的觸發條件，沒觸發的段在「這次審查範圍」歸到「相關但沒套用」並寫一句原因。
 
 ## 1. 舊行為清點（刪除或替換有邏輯的舊程式時）
 

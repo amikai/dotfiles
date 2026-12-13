@@ -35,6 +35,7 @@ Scope exclusions (this rule does NOT apply to):
 角色分支（只對該角色多一條例外，其他角色不套）：
 - code-reviewer：Cross-file trust-boundary security issues requiring architectural reasoning
 - typescript-reviewer：Type-system violations detectable by `tsc` (already covered by diagnostic commands)
+- go-reviewer：Compile-time type or `go vet` violations detectable by the Go toolchain (already covered by diagnostic commands)
 
 Rationale: false-positive findings from insufficient context waste review cycles and erode trust. Search-before-flag raises the bar to real problems only.
 

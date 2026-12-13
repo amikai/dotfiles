@@ -35,8 +35,13 @@
 | python-typing-and-idioms | 角色：python-reviewer。路徑樣式 `**/*.py`；主題：型別標註、Pythonic 寫法、PEP 8 | `standards/python-typing-and-idioms.md` | 選用 |
 | python-code-quality | 角色：python-reviewer。路徑樣式 `**/*.py`；主題：函式規模、巢狀、重複、魔術數字 | `standards/python-code-quality.md` | 選用 |
 | python-concurrency-and-frameworks | 角色：python-reviewer。路徑樣式 `**/models.py`、`**/views.py`、`**/routers/**`、`**/tasks*.py`；主題：threading、asyncio、迴圈內查詢、Django、FastAPI、Flask | `standards/python-concurrency-and-frameworks.md` | 選用 |
-| finding-discipline | 角色：code-reviewer、typescript-reviewer、security-reviewer。審查會提出「缺 X」「該處理 Y」「沒驗證」「沒測試」「重造輪子」「該用現成工具」這類 finding；內含 code-reviewer 與 typescript-reviewer 各自的例外與 code-reviewer 的信心過濾 | `standards/finding-discipline.md` | 必套 |
-| third-party-claims | 角色：code-reviewer、typescript-reviewer、security-reviewer、architecture-critic。結果會寫第三方平台怎麼運作，或「現在的 code 是這樣」 | `standards/third-party-claims.md` | 必套 |
+| golang-safety-and-errors | 角色：go-reviewer。路徑樣式 `**/*.go`；主題：typed-nil interface、nil map／斷言 panic、吞錯誤與 `:=` shadowing、`%w` 與 `errors.Is`/`As`、slice aliasing、整數截斷、`http.Error` 漏 return、第三方套件原始碼查證 | `standards/golang-safety-and-errors.md` | 選用 |
+| golang-concurrency-and-context | 角色：go-reviewer。路徑樣式 `**/*.go`；主題：goroutine 洩漏、channel 關閉、map 併發讀寫、複製 sync 型別、`wg.Add` race、context 傳遞與取消、快取寫入端失效、請求迴圈內同步等待 timeout | `standards/golang-concurrency-and-context.md` | 選用 |
+| golang-security | 角色：go-reviewer。路徑樣式 `**/auth*/**`、`**/api/**`、`**/handler*/**`、`**/middleware*/**`、`**/db/**`、`**/crypto/**`、`**/*.go`；主題：SQL／指令注入、`filepath.Join` 路徑穿越、HTTP client／server timeout、TLS 與加密隨機數、敏感資訊洩漏 | `standards/golang-security.md` | 選用 |
+| golang-database-and-resources | 角色：go-reviewer。路徑樣式 `**/*.go`；主題：`sql.Rows` 關閉與 `rows.Err()`、`resp.Body.Close()`、迴圈內 `defer`、transaction rollback 與 `*Context`、熱路徑 `regexp.MustCompile` 與 N+1 | `standards/golang-database-and-resources.md` | 選用 |
+| golang-testing-and-idioms | 角色：go-reviewer。路徑樣式 `**/*_test.go`、`**/*.go`；主題：testify subtest scope 外洩、flaky 順序依賴、`t.Helper()`／table-driven、介面設計與 `init()` 順序 | `standards/golang-testing-and-idioms.md` | 選用 |
+| finding-discipline | 角色：code-reviewer、typescript-reviewer、go-reviewer、security-reviewer。審查會提出「缺 X」「該處理 Y」「沒驗證」「沒測試」「重造輪子」「該用現成工具」這類 finding；內含各角色例外與 code-reviewer 的信心過濾 | `standards/finding-discipline.md` | 必套 |
+| third-party-claims | 角色：code-reviewer、typescript-reviewer、go-reviewer、security-reviewer、architecture-critic。結果會寫第三方平台或套件怎麼運作，或「現在的 code 是這樣」 | `standards/third-party-claims.md` | 必套 |
 | typescript-security | 角色：typescript-reviewer。路徑樣式 `**/*.ts`、`**/*.tsx`、`**/*.js`、`**/*.jsx`；主題：eval、innerHTML、SQL 或 NoSQL 查詢、檔案路徑、原型污染、child_process | `standards/typescript-security.md` | 選用 |
 | typescript-types-and-errors | 角色：typescript-reviewer。路徑樣式 `**/*.ts`、`**/*.tsx`、`**/*.js`、`**/*.jsx`；主題：any、型別斷言、tsconfig、async、Promise、錯誤處理、模組層狀態 | `standards/typescript-types-and-errors.md` | 選用 |
 | typescript-node-and-dependencies | 角色：typescript-reviewer。路徑樣式 `**/package.json`、server 端 `**/*.ts`；主題：request handler、同步 fs、外部資料驗證、process.env、依賴宣告 | `standards/typescript-node-and-dependencies.md` | 選用 |
@@ -46,8 +51,8 @@
 | design-and-maintainability | 角色：code-reviewer。任何語言；主題：跨模組變更、依賴方向、抽象、事件順序、金額與時間單位 | `standards/design-and-maintainability.md` | 選用 |
 | react-and-backend-patterns | 角色：code-reviewer。路徑樣式 `**/*.tsx`、`**/*.jsx`、server 端 `**/*.ts`；主題：React／Next.js、Node.js 後端的驗證、限流、查詢、逾時 | `standards/react-and-backend-patterns.md` | 選用 |
 | ai-generated-changes | 角色：code-reviewer。被審改動是 AI 產生的；主題：行為回歸、信任邊界、模型成本 | `standards/ai-generated-changes.md` | 選用 |
-| change-integrity | 角色：code-reviewer、typescript-reviewer、python-reviewer。任何語言；主題：刪除或替換舊邏輯時清點舊行為、新舊並存與沒接上的參數欄位設定、成對的面與跨服務契約、PR 宣稱與修 bug 的回歸測試、答案在程式碼之外時先查再以 OPEN_QUESTION 提問；各段觸發條件見該檔 | `standards/change-integrity.md` | 必套 |
-| project-conventions | 角色：code-reviewer、typescript-reviewer、python-reviewer。被審 repo 有 `CLAUDE.md` 或 project rules | `standards/project-conventions.md` | 選用 |
+| change-integrity | 角色：code-reviewer、typescript-reviewer、python-reviewer、go-reviewer。任何語言；主題：刪除或替換舊邏輯時清點舊行為、新舊並存與沒接上的參數欄位設定、成對的面與跨服務契約、PR 宣稱與修 bug 的回歸測試、答案在程式碼之外時先查再以 OPEN_QUESTION 提問；各段觸發條件見該檔 | `standards/change-integrity.md` | 必套 |
+| project-conventions | 角色：code-reviewer、typescript-reviewer、python-reviewer、go-reviewer。被審 repo 有 `CLAUDE.md` 或 project rules | `standards/project-conventions.md` | 選用 |
 | security-owasp-and-attacker-angles | 角色：security-reviewer。任何語言、每次安全審查；主題：OWASP Top 10 類別、攻擊者下手的角度（失敗路徑、隱含信任、parser 不一致、資訊洩漏、自報身分、驗過與被用的不是同一個） | `standards/security-owasp-and-attacker-angles.md` | 必套 |
 | security-llm-features | 角色：security-reviewer。diff 含 LLM 呼叫、prompt 組裝、agent 工具、RAG；路徑樣式只當提示：`**/prompts/**`、`**/llm/**`、`**/agents/**`、`**/rag/**`，路徑沒比對到也要看 diff 是否把使用者內容拼進 prompt；主題：prompt injection、模型輸出直通 sink、system prompt 不是安全邊界、過大的 agent 權限、RAG 租戶隔離、無上限的 LLM 呼叫 | `standards/security-llm-features.md` | 選用 |
 | security-sibling-call-sites | 角色：security-reviewer。每次安全審查；主題：diff 動到 shared helper、guard、query builder、序列化或反序列化入口時查同模式的其他呼叫點，以及每個可獨立攻擊的路徑各報一條 | `standards/security-sibling-call-sites.md` | 必套 |

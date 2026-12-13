@@ -1,6 +1,6 @@
 # Native reviewer seats: prompts, chunks, consolidation
 
-Covers the selected primary reviewer (`typescript-reviewer`, `python-reviewer` or `code-reviewer`)
+Covers the selected primary reviewer (`typescript-reviewer`, `python-reviewer`, `go-reviewer` or `code-reviewer`)
 and `security-reviewer`. `spec-compliance-reviewer` gets a packet instead (`steps/spec-axis.md`).
 Subagent calls: use `invoke_subagent` with `TypeName` = the seat name (on Claude Code: `Agent` with
 `subagent_type`); agents inherit the active session model.

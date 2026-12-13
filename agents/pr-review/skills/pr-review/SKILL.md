@@ -171,6 +171,7 @@ Count changed lines per extension over source files, excluding tests, config, do
 |---|---|
 | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.cjs` | `typescript-reviewer` |
 | `.py` | `python-reviewer` |
+| `.go` | `go-reviewer` |
 | no language above 40 %, or none of the above | `code-reviewer` |
 
 This is a recommendation; the seat runs only when the user selects it in Step 2.98.
@@ -205,6 +206,7 @@ seat, `—` where the seat has no such angle:
 |---|---|---|
 | `typescript-reviewer` / `context-aware primary` | inherit (native agent) | dominant TS/JS |
 | `python-reviewer` / `context-aware primary` | inherit (native agent) | dominant Python |
+| `go-reviewer` / `context-aware primary` | inherit (native agent) | dominant Go |
 | `code-reviewer` / `context-aware primary` | inherit (native agent) | mixed or other |
 | `security-reviewer` / `security` | inherit (native agent) | trigger hit (name it) |
 | `spec-compliance-reviewer` / `spec-compliance` | inherit (native agent) | authority source found (name it) |
