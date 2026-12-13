@@ -1,0 +1,32 @@
+name: Validate Agent Plugins
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "agents/**"
+      - ".claude-plugin/**"
+      - "script/test-agent-plugins.py"
+      - ".github/workflows/validate-agent-plugins.yml"
+  pull_request:
+    paths:
+      - "agents/**"
+      - ".claude-plugin/**"
+      - "script/test-agent-plugins.py"
+      - ".github/workflows/validate-agent-plugins.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate manifests, frontmatters, syntax, and dual-runtime hooks
+        run: python3 script/test-agent-plugins.py
