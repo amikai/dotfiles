@@ -558,7 +558,7 @@ class C4AndProjectionTests(unittest.TestCase):
       env["PR_REVIEW_STATE_ROOT"] = str(tmp_path / "state")
 
       env_proc = subprocess.run(
-        ["uv", "run", str(SCRIPTS_DIR / "pr-review-c4.py"), "dispatch-envelope"],
+        [sys.executable, "-B", str(SCRIPTS_DIR / "pr-review-c4.py"), "dispatch-envelope"],
         input=json.dumps({"packet": packet, "session_id": "sess-cli-2"}),
         env=env,
         text=True,
@@ -578,7 +578,7 @@ class C4AndProjectionTests(unittest.TestCase):
         "result": reviewer_json,
       }), encoding="utf-8")
       cli_receipt = subprocess.run(
-        ["uv", "run", str(SCRIPTS_DIR / "pr-review-c4.py"), "runtime-receipt"],
+        [sys.executable, "-B", str(SCRIPTS_DIR / "pr-review-c4.py"), "runtime-receipt"],
         input=json.dumps({
           **env_json["runtime_input"],
           "transcript_path": str(cli_out),
@@ -601,7 +601,7 @@ class C4AndProjectionTests(unittest.TestCase):
         encoding="utf-8",
       )
       agy_receipt = subprocess.run(
-        ["uv", "run", str(SCRIPTS_DIR / "pr-review-c4.py"), "runtime-receipt"],
+        [sys.executable, "-B", str(SCRIPTS_DIR / "pr-review-c4.py"), "runtime-receipt"],
         input=json.dumps({
           **env_json["agy_runtime_input"],
           "transcript_path": str(agy_log),
@@ -623,7 +623,7 @@ class C4AndProjectionTests(unittest.TestCase):
         encoding="utf-8",
       )
       bad_receipt = subprocess.run(
-        ["uv", "run", str(SCRIPTS_DIR / "pr-review-c4.py"), "runtime-receipt"],
+        [sys.executable, "-B", str(SCRIPTS_DIR / "pr-review-c4.py"), "runtime-receipt"],
         input=json.dumps({
           **env_json["agy_runtime_input"],
           "transcript_path": str(agy_bad),
@@ -698,7 +698,7 @@ class C4AndProjectionTests(unittest.TestCase):
       env = os.environ.copy()
       env["PR_REVIEW_REPORT_ROOT"] = str(report_root.resolve())
       proc = subprocess.run(
-        ["uv", "run", str(SCRIPTS_DIR / "pr-review-report-projection.py"), str(draft), str(audit), str(main)],
+        [sys.executable, "-B", str(SCRIPTS_DIR / "pr-review-report-projection.py"), str(draft), str(audit), str(main)],
         env=env,
         capture_output=True,
         text=True,
