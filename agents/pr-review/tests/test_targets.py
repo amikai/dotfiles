@@ -24,7 +24,6 @@ from pr_review_fixtures import (
     git,
     init_repo,
     load_script,
-    path_with,
     run_json,
     write_stub,
 )
