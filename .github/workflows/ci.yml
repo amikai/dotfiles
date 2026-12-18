@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install zsh and Lua
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh lua5.4
+
+      - uses: jdx/mise-action@v5
+        with:
+          install: false
+
+      - name: Lint (hk)
+        run: mise run lint -- --github-annotations
+
+      - name: Test dotfiles
+        run: mise run test
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install Python test dependencies
+        run: pip install pyyaml jsonschema markdown-it-py
+
+      - name: Validate agent plugins
+        run: python3 script/test-agent-plugins.py
