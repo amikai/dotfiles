@@ -13,6 +13,7 @@ setup tasks. Homebrew is only needed for the casks in `script/Brewfile`.
 | `mise.toml` | The setup tasks (`mise run setup`, `mise run link`, ...). |
 | `script/Brewfile` | Homebrew casks: GUI apps and fonts. |
 | `script/agents.sh` | The helper that the `agents` task runs. |
+| `script/update-agent-plugins.sh` | The helper that the `agent-plugins` task runs. |
 | `bootstrap.sh` | The entry point for a new Mac. |
 
 The Neovim config is a separate repository,
@@ -162,6 +163,7 @@ Give each package one owner, so that two updaters never replace the same files:
 | Casks without an updater (fonts, `git-credential-manager`, `wezterm`) | `brew upgrade --cask <name>` |
 | Neovim plugins | `mise run nvim`, then commit `lazy-lock.json` in nvimrc |
 | Agent skills | `mise run agents` |
+| Agent plugins (`claude`, `codex`, `pi`, `agy`) | `mise run agent-plugins` |
 
 `mise run casks` only installs missing casks (`brew bundle install --no-upgrade`),
 so it never quits a running app to upgrade it.
@@ -191,6 +193,7 @@ does not upgrade casks either.
 | `setup` | Runs the nine tasks above, in order. |
 | `link` / `unlink` | Creates or removes the dotfile links. |
 | `upgrade` | Upgrades the mise tools and the Homebrew formulae. |
+| `agent-plugins` | Updates the plugins of `claude`, `codex`, `pi` and `agy` (pass agent names to pick some). |
 
 `mise tasks` lists every task with its description.
 

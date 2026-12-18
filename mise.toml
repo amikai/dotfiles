@@ -75,6 +75,11 @@ run = [
 description = "Install agent skills"
 run = "mise exec -- script/agents.sh"
 
+[tasks.agent-plugins]
+description = "Update the plugins of claude, codex, pi and agy (pass agent names to pick some)"
+tools = { jq = "latest" }
+run = "mise exec -- script/update-agent-plugins.sh"
+
 [tasks.upgrade]
 description = "Upgrade the mise tools and the Homebrew formulae (App Store apps update themselves)"
 run = [
