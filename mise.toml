@@ -89,7 +89,7 @@ run = [
 
 [tasks.lint]
 description = "Run CI lint checks via hk"
-tools = { hk = "latest", jq = "latest", shellcheck = "latest", actionlint = "latest", taplo = "latest", ruff = "latest", gitleaks = "latest" }
+tools = { hk = "latest", jq = "latest", shellcheck = "latest", "github:jdx/arbitre" = "latest", taplo = "latest", ruff = "latest", gitleaks = "latest" }
 run = "hk check --all --no-progress"
 
 [tasks.test]

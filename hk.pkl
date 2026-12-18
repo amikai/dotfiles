@@ -24,7 +24,11 @@ steps {
     )
   }
   ["shellcheck"] = Builtins.shellcheck
-  ["actionlint"] = Builtins.actionlint
+  // jactionlint v3 was renamed to arbitre; replace with Builtins.arbitre once hk ships it.
+  ["arbitre"] = new Step {
+    glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+    check = "arbitre {{files}}"
+  }
   ["taplo"] = Builtins.taplo
   ["ruff"] = Builtins.ruff
 }
