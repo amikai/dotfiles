@@ -91,3 +91,8 @@ run = [
 description = "Run CI lint checks via hk"
 tools = { hk = "latest", jq = "latest", shellcheck = "latest", actionlint = "latest", taplo = "latest", ruff = "latest", gitleaks = "latest" }
 run = "hk check --all --no-progress"
+
+[tasks.test]
+description = "Run dotfiles syntax and behavioral tests"
+tools = { jq = "latest" }
+run = "script/test-dotfiles.sh"
