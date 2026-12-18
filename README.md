@@ -54,7 +54,7 @@ order:
 6. `macos`: writes the macOS preferences in `[bootstrap.settings.macos]`, then
    restarts Dock, Finder and the menu bar if any preference changed.
 7. `nvim`: clones or fast-forwards nvimrc, then syncs its plugins.
-8. `agents`: installs agent skills and the herdr integrations.
+8. `agents`: installs agent skills.
 9. `casks`: installs the casks in `script/Brewfile` that are missing. It runs
    last, so a failing cask does not block the rest.
 
@@ -161,7 +161,7 @@ Give each package one owner, so that two updaters never replace the same files:
 | mise tools and Homebrew formulae | `mise run upgrade` |
 | Casks without an updater (fonts, `git-credential-manager`, `wezterm`) | `brew upgrade --cask <name>` |
 | Neovim plugins | `mise run nvim`, then commit `lazy-lock.json` in nvimrc |
-| Agent skills and herdr plugins | `mise run agents` |
+| Agent skills | `mise run agents` |
 
 `mise run casks` only installs missing casks (`brew bundle install --no-upgrade`),
 so it never quits a running app to upgrade it.

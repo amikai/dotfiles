@@ -121,8 +121,6 @@ pi = { version = "latest", auto_update = "1h", minimum_release_age = "0s", posti
 "brew:dust" = { os = "macos" }
 "brew:procs" = { os = "macos" }
 "brew:zoxide" = { os = "macos" }
-# Coding assistants
-"brew:herdr" = { os = "macos" }
 # Mac cleanup and optimization (`mo`)
 "brew:mole" = { os = "macos" }
 # Mac App Store CLI
@@ -254,8 +252,7 @@ DISABLE_AUTOUPDATER = "1"
 
 # Symlinks deployed by `mise dot apply` (`mise run link`). The group links each
 # file that Git tracks, so untracked files and tool scratch files stay
-# unlinked; directories that tools write state into (herdr sockets and logs)
-# get per-file links.
+# unlinked; directories that tools write state into get per-file links.
 [dotfile_groups.home]
 root = "."
 target = "~"

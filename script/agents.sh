@@ -17,20 +17,6 @@ nubx -y skills add mattpocock/skills \
     --yes \
     --agent pi codex grok antigravity antigravity-cli
 
-# Install herdr skill (Claude Code only).
-# We normally run Claude as the orchestrator/planner that drives the other
-# agents through herdr, so only claude-code needs the herdr skill.
-nubx -y skills add herdrdev/herdr \
-    --skill herdr \
-    --global \
-    --yes \
-    --agent claude-code
-
-# Install herdr plugins and integrations.
-# herdr is installed by `mise bootstrap packages apply`, earlier in `mise run setup`.
-herdr plugin install -y kryptamine/herdr-auto-title
-herdr integration install claude
-
 # Link local pr-review skill for Codex CLI (~/.agents/skills/pr-review) while
 # preserving its relative path to the plugin root (scripts/, references/, agents/).
 DOTFILES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
