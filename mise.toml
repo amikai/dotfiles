@@ -72,7 +72,7 @@ run = [
 ]
 
 [tasks.agents]
-description = "Install agent skills and herdr integrations"
+description = "Install agent skills"
 run = "mise exec -- script/agents.sh"
 
 [tasks.upgrade]
