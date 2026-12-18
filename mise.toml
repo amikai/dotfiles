@@ -86,3 +86,8 @@ run = [
     "mise upgrade",
     "mise bootstrap packages upgrade --manager brew --yes",
 ]
+
+[tasks.lint]
+description = "Run CI lint checks via hk"
+tools = { hk = "latest", jq = "latest", shellcheck = "latest", actionlint = "latest", taplo = "latest", ruff = "latest", gitleaks = "latest" }
+run = "hk check --all --no-progress"

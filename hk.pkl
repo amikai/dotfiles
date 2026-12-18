@@ -1,0 +1,30 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+fail_fast = false
+
+steps {
+  // Syntax-only check: Builtins.jq enforces `jq -S` (alphabetical key sorting),
+  // which fights hand-ordered config files like models.json and mcp.json.
+  ["jq"] = new Step {
+    glob = "**/*.json"
+    check = "jq empty {{files}}"
+  }
+  ["gitleaks"] = Builtins.gitleaks
+  ["trailing-whitespace"] = (Builtins.trailing_whitespace) {
+    // Git config intentionally uses blank `helper = ` lines to reset inherited helpers.
+    exclude = List("home/.config/git/config")
+  }
+  ["newlines"] = (Builtins.newlines) {
+    // Tool-rewritten configs and verbatim upstream license files may omit a trailing newline.
+    exclude = List(
+      "home/.config/karabiner/karabiner.json",
+      "home/.pi/agent/settings.json",
+      "**/*LICENSE*",
+    )
+  }
+  ["shellcheck"] = Builtins.shellcheck
+  ["actionlint"] = Builtins.actionlint
+  ["taplo"] = Builtins.taplo
+  ["ruff"] = Builtins.ruff
+}
