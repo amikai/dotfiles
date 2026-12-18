@@ -96,3 +96,8 @@ run = "hk check --all --no-progress"
 description = "Run dotfiles syntax and behavioral tests"
 tools = { jq = "latest" }
 run = "script/test-dotfiles.sh"
+
+[tasks.test-plugins]
+description = "Validate agent plugins and run pr-review unit tests"
+tools = { uv = "latest", node = "22" }
+run = "uv run --no-project --python 3.12 --with pyyaml --with 'markdown-it-py>=3,<5' python -B script/test-agent-plugins.py"
