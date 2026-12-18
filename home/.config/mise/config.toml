@@ -80,7 +80,7 @@ pi = { version = "latest", auto_update = "1h", minimum_release_age = "0s", posti
 "brew:imagemagick" = { os = "macos" }
 "brew:lua" = { os = "macos" }
 "brew:lynx" = { os = "macos" }
-"brew:p7zip" = { os = "macos" }
+"brew:sevenzip" = { os = "macos" }
 "brew:pigz" = { os = "macos" }
 "brew:pv" = { os = "macos" }
 "brew:unzip" = { os = "macos" }
@@ -121,6 +121,8 @@ pi = { version = "latest", auto_update = "1h", minimum_release_age = "0s", posti
 "brew:dust" = { os = "macos" }
 "brew:procs" = { os = "macos" }
 "brew:zoxide" = { os = "macos" }
+"brew:witr" = { os = "macos" }
+"brew:ouch" = { os = "macos" }
 # Mac cleanup and optimization (`mo`)
 "brew:mole" = { os = "macos" }
 # Mac App Store CLI
