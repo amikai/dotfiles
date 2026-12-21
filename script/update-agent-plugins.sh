@@ -10,6 +10,7 @@ set -uo pipefail
 
 ALL_AGENTS=(claude codex pi agy)
 AGY_CONFIG="${AGY_CONFIG:-$HOME/.gemini/config/config.json}"
+AMIKAI_STACK_URL="https://github.com/amikai/dotfiles/tree/master/agents/amikai-stack"
 
 failed=()
 
@@ -47,18 +48,22 @@ update_pi() {
 }
 
 # agy has no update command. Reinstalling a plugin from its marketplace fetches
-# the latest version. Plugins imported from Claude Code or a local directory
-# have no marketplace and are skipped.
+# the latest version. amikai-stack is distributed directly from GitHub.
 update_agy() {
     if [[ ! -f "$AGY_CONFIG" ]]; then
         warn "agy: $AGY_CONFIG not found, nothing to update"
         return 0
     fi
     local targets rc=0 target
-    targets="$(jq -r '
+    targets="$(jq -r --arg amikai_stack_url "$AMIKAI_STACK_URL" '
         .plugins // {} | to_entries[]
-            | select(.value.enabled != false and .value.installedFrom.marketplace != null)
-            | "\(.key)@\(.value.installedFrom.marketplace)"' "$AGY_CONFIG")" || return 1
+            | select(.value.enabled != false)
+            | if .value.installedFrom.marketplace != null then
+                "\(.key)@\(.value.installedFrom.marketplace)"
+              elif .key == "amikai-stack" then
+                $amikai_stack_url
+              else empty
+              end' "$AGY_CONFIG")" || return 1
     while IFS= read -r target; do
         [[ -z "$target" ]] && continue
         echo "-- $target"
@@ -67,7 +72,7 @@ update_agy() {
 
     local list_json skipped
     if list_json="$(agy plugin list --json)" && skipped="$(printf '%s\n' "$list_json" | jq -r --slurpfile cfg "$AGY_CONFIG" '
-        .[] | select($cfg[0].plugins[.name].installedFrom.marketplace == null)
+        .[] | select(.name != "amikai-stack" and $cfg[0].plugins[.name].installedFrom.marketplace == null)
             | .name' | paste -sd ' ' -)"; then
         [[ -n "$skipped" ]] && echo "skipped (no marketplace): $skipped"
     else
