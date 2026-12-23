@@ -106,7 +106,7 @@ pass "update-agent-plugins: agy malformed config fails"
 
 # 4e. agy list failure propagates
 cat >"$TMP/good.json" <<'EOF'
-{"plugins":{"foo":{"enabled":true,"installedFrom":{"marketplace":"m1"}},"off":{"enabled":false,"installedFrom":{"marketplace":"m1"}},"amikai-stack":{"enabled":true},"pr-review":{"enabled":true},"local":{"enabled":true}}}
+{"plugins":{"foo":{"enabled":true,"installedFrom":{"marketplace":"m1"}},"off":{"enabled":false,"installedFrom":{"marketplace":"m1"}},"amikai-stack":{"enabled":true},"local":{"enabled":true}}}
 EOF
 cat >"$STUB_BIN/agy" <<'EOF'
 #!/usr/bin/env bash
@@ -120,10 +120,11 @@ fi
 pass "update-agent-plugins: agy list failure propagates"
 
 # 4f. agy updates installed plugins from the marketplace and from local dotfiles
+# (including local plugins omitted from config.json, as `agy plugin install <dir>` does)
 cat >"$STUB_BIN/agy" <<'EOF'
 #!/usr/bin/env bash
 if [[ "${2:-}" == "install" ]]; then echo "INSTALLED:$3"; exit 0; fi
-if [[ "${2:-}" == "list" ]]; then echo '[{"name":"foo"},{"name":"amikai-stack"},{"name":"pr-review"},{"name":"local"}]'; exit 0; fi
+if [[ "${2:-}" == "list" ]]; then echo '[{"name":"foo","enabled":true},{"name":"off","enabled":false},{"name":"amikai-stack","enabled":true},{"name":"pr-review","enabled":true},{"name":"local","enabled":true}]'; exit 0; fi
 EOF
 chmod +x "$STUB_BIN/agy"
 out="$(AGY_CONFIG="$TMP/good.json" PATH="$STUB_BIN:/usr/bin:/bin" "$SCRIPT" agy)" || fail "agy happy path"

@@ -56,35 +56,39 @@ update_agy() {
         warn "agy: $AGY_CONFIG not found, nothing to update"
         return 0
     fi
-    local targets rc=0 target
-    targets="$(jq -r \
+    jq empty "$AGY_CONFIG" || return 1
+
+    local list_json targets rc=0 target skipped
+    list_json="$(agy plugin list --json)" || {
+        warn "agy: failed to list installed plugins"
+        return 1
+    }
+
+    targets="$(printf '%s\n' "$list_json" | jq -r \
+        --slurpfile cfg "$AGY_CONFIG" \
         --arg local_dir "$DOTFILES_AGY_PLUGINS_DIR" \
         --argjson local_plugins "$DOTFILES_AGY_PLUGINS_JSON" '
-        .plugins // {} | to_entries[]
-            | select(.value.enabled != false)
-            | if .value.installedFrom.marketplace != null then
-                "\(.key)@\(.value.installedFrom.marketplace)"
-              elif (.key | IN($local_plugins[])) then
-                "\($local_dir)/\(.key)"
+        .[]
+            | select(.enabled != false and ($cfg[0].plugins[.name].enabled != false))
+            | if ($cfg[0].plugins[.name].installedFrom.marketplace // null) != null then
+                "\(.name)@\($cfg[0].plugins[.name].installedFrom.marketplace)"
+              elif (.name | IN($local_plugins[])) then
+                "\($local_dir)/\(.name)"
               else empty
-              end' "$AGY_CONFIG")" || return 1
+              end')" || return 1
     while IFS= read -r target; do
         [[ -z "$target" ]] && continue
         echo "-- $target"
         agy plugin install "$target" </dev/null || rc=1
     done <<< "$targets"
 
-    local list_json skipped
-    if list_json="$(agy plugin list --json)" && skipped="$(printf '%s\n' "$list_json" | jq -r \
+    skipped="$(printf '%s\n' "$list_json" | jq -r \
         --slurpfile cfg "$AGY_CONFIG" \
         --argjson local_plugins "$DOTFILES_AGY_PLUGINS_JSON" '
-        .[] | select(((.name | IN($local_plugins[])) | not) and $cfg[0].plugins[.name].installedFrom.marketplace == null)
-            | .name' | paste -sd ' ' -)"; then
-        [[ -n "$skipped" ]] && echo "skipped (no marketplace): $skipped"
-    else
-        warn "agy: failed to list installed plugins for skip summary"
-        rc=1
-    fi
+        .[]
+            | select(((.name | IN($local_plugins[])) | not) and ($cfg[0].plugins[.name].installedFrom.marketplace // null) == null)
+            | .name' | paste -sd ' ' -)" || return 1
+    [[ -n "$skipped" ]] && echo "skipped (no marketplace): $skipped"
     return "$rc"
 }
 
