@@ -1,6 +1,7 @@
 ---
 name: pr-review
 description: "Multi-seat code review with caller detection and a seat-selection stop: native reviewer subagents plus optional cross-model Claude, Codex and Gemini (agy) CLI seats in isolated worktrees, cross-verification, and a zh-TW comparison report published by a projection script. Use when reviewing one GitHub PR or GitLab MR, several PRs/MRs as one set, merged GitHub PRs as a range (--merged), or local commits since a ref (--local <ref>); it replaces the removed code-review skill. Do not use for reviewing an imp Contract before implementation (contract-review), Bitbucket PRs, or posting comments without a review."
+disable-model-invocation: true
 ---
 
 <!-- Adapted from GGGODLIN/gggodlin-cc-harness commands/pr-review.md (MIT). -->
