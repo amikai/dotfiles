@@ -17,8 +17,10 @@ nubx -y skills add mattpocock/skills \
     --yes \
     --agent pi codex grok antigravity antigravity-cli
 
-# Link local pr-review skill for Codex CLI (~/.agents/skills/pr-review) while
-# preserving its relative path to the plugin root (scripts/, references/, agents/).
+# Install local dotfiles Antigravity plugins.
 DOTFILES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-mkdir -p "$HOME/.agents/skills"
-ln -sfn "$DOTFILES_ROOT/agents/pr-review/skills/pr-review" "$HOME/.agents/skills/pr-review"
+if command -v agy >/dev/null; then
+    for plugin in amikai-stack pr-review; do
+        agy plugin install "$DOTFILES_ROOT/agents/$plugin" </dev/null
+    done
+fi

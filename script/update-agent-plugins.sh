@@ -10,7 +10,9 @@ set -uo pipefail
 
 ALL_AGENTS=(claude codex pi agy)
 AGY_CONFIG="${AGY_CONFIG:-$HOME/.gemini/config/config.json}"
-AMIKAI_STACK_URL="https://github.com/amikai/dotfiles/tree/master/agents/amikai-stack"
+DOTFILES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DOTFILES_AGY_PLUGINS_DIR="$DOTFILES_ROOT/agents"
+DOTFILES_AGY_PLUGINS_JSON='["amikai-stack","pr-review"]'
 
 failed=()
 
@@ -48,20 +50,22 @@ update_pi() {
 }
 
 # agy has no update command. Reinstalling a plugin from its marketplace fetches
-# the latest version. amikai-stack is distributed directly from GitHub.
+# the latest version. Dotfiles plugins are reinstalled from local agents/<name>.
 update_agy() {
     if [[ ! -f "$AGY_CONFIG" ]]; then
         warn "agy: $AGY_CONFIG not found, nothing to update"
         return 0
     fi
     local targets rc=0 target
-    targets="$(jq -r --arg amikai_stack_url "$AMIKAI_STACK_URL" '
+    targets="$(jq -r \
+        --arg local_dir "$DOTFILES_AGY_PLUGINS_DIR" \
+        --argjson local_plugins "$DOTFILES_AGY_PLUGINS_JSON" '
         .plugins // {} | to_entries[]
             | select(.value.enabled != false)
             | if .value.installedFrom.marketplace != null then
                 "\(.key)@\(.value.installedFrom.marketplace)"
-              elif .key == "amikai-stack" then
-                $amikai_stack_url
+              elif (.key | IN($local_plugins[])) then
+                "\($local_dir)/\(.key)"
               else empty
               end' "$AGY_CONFIG")" || return 1
     while IFS= read -r target; do
@@ -71,8 +75,10 @@ update_agy() {
     done <<< "$targets"
 
     local list_json skipped
-    if list_json="$(agy plugin list --json)" && skipped="$(printf '%s\n' "$list_json" | jq -r --slurpfile cfg "$AGY_CONFIG" '
-        .[] | select(.name != "amikai-stack" and $cfg[0].plugins[.name].installedFrom.marketplace == null)
+    if list_json="$(agy plugin list --json)" && skipped="$(printf '%s\n' "$list_json" | jq -r \
+        --slurpfile cfg "$AGY_CONFIG" \
+        --argjson local_plugins "$DOTFILES_AGY_PLUGINS_JSON" '
+        .[] | select(((.name | IN($local_plugins[])) | not) and $cfg[0].plugins[.name].installedFrom.marketplace == null)
             | .name' | paste -sd ' ' -)"; then
         [[ -n "$skipped" ]] && echo "skipped (no marketplace): $skipped"
     else
