@@ -114,7 +114,7 @@ pi = { version = "latest", auto_update = "1h", minimum_release_age = "0s", depen
 # (.config/git/config).
 "brew:gh" = { os = "macos" }
 "brew:glab" = { os = "macos" }
-# Entity-level semantic diff / impact analysis (`sem`), used by pr-review blast radius.
+# Entity-level semantic diff / impact analysis (`sem`).
 "brew:sem-cli" = { os = "macos" }
 # Rust CLI utilities
 "brew:fd" = { os = "macos" }

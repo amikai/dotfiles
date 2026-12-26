@@ -16,11 +16,10 @@ steps {
     exclude = List("home/.config/git/config")
   }
   ["newlines"] = (Builtins.newlines) {
-    // Tool-rewritten configs and verbatim upstream license files may omit a trailing newline.
+    // Tool-rewritten configs may omit a trailing newline.
     exclude = List(
       "home/.config/karabiner/karabiner.json",
       "home/.pi/agent/settings.json",
-      "**/*LICENSE*",
     )
   }
   ["shellcheck"] = Builtins.shellcheck

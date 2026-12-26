@@ -20,7 +20,5 @@ nubx -y skills add mattpocock/skills \
 # Install local dotfiles Antigravity plugins.
 DOTFILES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if command -v agy >/dev/null; then
-    for plugin in amikai-stack pr-review; do
-        agy plugin install "$DOTFILES_ROOT/agents/$plugin" </dev/null
-    done
+    agy plugin install "$DOTFILES_ROOT/agents/amikai-stack" </dev/null
 fi

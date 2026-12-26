@@ -12,7 +12,7 @@ ALL_AGENTS=(claude codex pi agy)
 AGY_CONFIG="${AGY_CONFIG:-$HOME/.gemini/config/config.json}"
 DOTFILES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOTFILES_AGY_PLUGINS_DIR="$DOTFILES_ROOT/agents"
-DOTFILES_AGY_PLUGINS_JSON='["amikai-stack","pr-review"]'
+DOTFILES_AGY_PLUGINS_JSON='["amikai-stack"]'
 
 failed=()
 
