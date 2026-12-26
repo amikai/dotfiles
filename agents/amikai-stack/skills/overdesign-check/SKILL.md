@@ -2,17 +2,24 @@
 name: overdesign-check
 disable-model-invocation: true
 description: >-
-  Audit code or triage review feedback for over-design before adding
-  synchronization, wrappers, or state dimensions. Use when auditing packages or
-  diffs for over-design ("is this over-design", "which packages crossed the
-  line"), before adding a hot-path wait point or timing stub for a review
-  finding, or when a review fix spawns second-round edge-case bugs.
+  Check concurrency, I/O wrappers, and review-driven fixes for over-design:
+  extra wait points, state dimensions, and synchronization that protect no core
+  invariant. Does not judge general abstraction such as interfaces, factories,
+  or configuration.
 ---
 
 # Over-design check
 
 Evaluate low-level code, wrappers, concurrency, and review-driven fixes against
 five operational filters so complexity only enters for load-bearing invariants.
+
+If the code in scope has none of these, say the check does not apply. Do not
+report it as Clean.
+
+**Core invariant**: a guarantee whose violation gives a caller data loss or
+corruption, a data race, a deadlock, a leak, or a security hole. A finding that
+demonstrates one is always "Fix in code", even when only a stub reproduces it;
+pick the simplest fix.
 
 ## The five filters
 
@@ -36,8 +43,7 @@ five operational filters so complexity only enters for load-bearing invariants.
    flag unless it violates a core invariant.
 5. **Two-round stop-loss.** When a mechanism added to address a review finding
    creates new edge-case bugs of its own in the next review round, stop layering
-   patches. Revert that layer, apply filters 2 and 3, and discuss the tradeoff
-   directly with the reviewer or user.
+   patches. Apply filters 2 and 3, then propose reverting that layer (Branch C).
 
 ## Procedures
 
@@ -76,12 +82,16 @@ cites concrete source lines.
 
 ### Branch C: Stop-loss rollback
 
-1. Revert the over-designed synchronization layer and its synthetic timing stub
-   tests while keeping independent valid fixes.
-2. Update doc comments so the contract states actual ownership boundaries
+1. Propose before touching code: list the exact hunks and tests to remove, the
+   invariant each was meant to protect, and why that invariant still holds
+   without them. Wait for approval. In a non-interactive run, stop here and
+   output the proposal.
+2. Revert the approved hunks and their synthetic timing stub tests while keeping
+   independent valid fixes.
+3. Update doc comments so the contract states actual ownership boundaries
    honestly.
-3. Run the real test and race suite to confirm all core invariants hold, then
+4. Run the real test and race suite to confirm all core invariants hold, then
    present the concrete engineering tradeoff to the reviewer or user.
 
-**Done when:** the simplified code passes verification and the documented
+**Done when:** the approved removal is applied, the simplified code passes verification and the documented
 contract matches observed behavior.

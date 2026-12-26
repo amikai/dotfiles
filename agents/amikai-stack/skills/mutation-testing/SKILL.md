@@ -1,9 +1,9 @@
 ---
 name: mutation-testing
-description: "Validate whether tests actually assert observable behavior instead of performing test theater. Use after writing tests, when suspecting green-but-hollow tests, when auditing AI-generated tests, or when triaging surviving mutants from a mutation report. Do not use for authoring initial unit tests."
+description: "Check whether tests fail when the logic breaks, using mutation testing. Use when the user mentions mutation testing or surviving mutants, or asks whether existing or AI-written tests really assert behavior. Do not use for authoring tests or as a routine step after every test edit."
 ---
 
-<!-- Distilled from gggodlin-cc-harness `skills/mutation-testing` (MIT License, Copyright (c) 2026 GGGODLIN), originally synthesized from hughescr/claude-code-config and snava10/alist. -->
+<!-- Distilled from GGGODLIN/gggodlin-cc-harness `library/skills/mutation-testing`. That skill is NOT covered by its repository's MIT License: its THIRD_PARTY_NOTICES.md says it contains Business Source License 1.1 material and names hughescr/claude-code-config, otomatty/zedi, and snava10/alist (no license stated) as upstreams. -->
 
 # Mutation Testing
 
@@ -17,9 +17,17 @@ assert is_defined(discount(100, "vip"))
 assert discount(100, "vip") == 70
 ```
 
+## Entry
+
+- **Given a mutation report**: start at step 4.
+- **Asked to audit or review**: classify and propose test diffs; do not edit files.
+- **Asked to improve the tests**: run every step.
+
+Stop and report, without estimating a score, when the baseline is red for reasons outside this change or no runner works for this project after one attempt.
+
 ## Steps
 
-1. **Verify a green baseline.** Run the target test suite and record the pass count. Fix any failing test before mutating; a mutation score on a red suite is meaningless.
+1. **Verify a green baseline.** Run the target test suite and record the pass count. A mutation score on a red suite is meaningless: fix a failure only when this change caused it, otherwise stop.
 
    **Done when:** All target tests pass and the baseline pass count is recorded.
 
@@ -27,7 +35,7 @@ assert discount(100, "vip") == 70
 
    **Done when:** The mutation target is narrowed to the relevant production logic files rather than the whole repository.
 
-3. **Run mutation testing.** Execute the runner on the scoped files and capture the summary (score, killed, survived, no-coverage, timeout) plus every surviving mutant. Scoped runs may show elevated no-coverage because cross-file tests are omitted; treat them as a lens for blind spots in the changed files, not a repo-wide gate.
+3. **Run mutation testing.** Execute the runner on the scoped files and capture the summary (score, killed, survived, no-coverage, timeout) plus every surviving mutant. The score describes only the files you mutated, not the repository.
 
    **Done when:** The run finishes and every survived or no-coverage mutant is listed.
 
@@ -36,27 +44,28 @@ assert discount(100, "vip") == 70
    ```text
    survivor
      ├─ (if no-coverage) Does any reachable path execute this code?
-     │    └─ no  → D. Dead code: delete it instead of testing it.
-     │                For defensive guards (retry/timeout/fallback), check git history
-     │                first (why added vs. what enforces that contract today).
-     │                If out of scope or ownership is unclear, recommend deletion.
+     │    ├─ yes, or cannot tell → treat it as reachable.
+     │    └─ no  → D. Suspected dead code: never delete it yourself.
+     │                Check callers, flags, configuration, and dynamic or reflective
+     │                calls; for defensive guards (retry/timeout/fallback) also check
+     │                git history. Report location, evidence, and a deletion
+     │                recommendation marked "awaiting user decision".
      └─ (reachable) Would this mutant cause wrong observable behavior for callers/users?
-          ├─ yes → A. Missing assertion: add or tighten a behavioral test to kill it.
+          ├─ yes → Does a named integration test already fail for it?
+          │    ├─ yes → C. Legitimate unit boundary: record that test's name.
+          │    └─ no  → A. Missing assertion: add or tighten a behavioral test to kill it.
           └─ no  → Is the mutant semantically equivalent to the original?
                ├─ yes → B. Equivalent mutant: record the specific equivalence reason.
                │           Add a statement-level ignore directive only if the repo already
                │           uses that runner; otherwise record it in the review/report.
-               └─ no  → Is it an I/O boundary, defensive fallback, or error-logging path
-                        owned by higher-level integration tests?
-                    ├─ yes → C. Legitimate unit boundary: mark out of unit scope with reason.
-                    └─ no  → Re-check observable behavior (likely A).
+               └─ no  → Re-check observable behavior (likely A).
    ```
 
-   **Done when:** Every survivor is classified as D, A, B, or C with concrete evidence (caller/history trace for D, test diff for A, specific equivalence proof or boundary reason for B/C).
+   **Done when:** Every survivor is classified as D, A, B, or C with concrete evidence (caller/history trace for D, test diff for A, equivalence proof for B, integration test name for C).
 
-5. **Rerun and verify.** Rerun mutation testing on the exact same scope. Confirm the score improved and each addressed mutant disappeared from the survivor list (a misplaced ignore directive silently fails; a weak assertion leaves the mutant alive). Never hide survivors with skipped tests or mocks that mirror implementation.
+5. **Rerun and verify.** If you fixed any A, rerun mutation testing on the exact same scope and confirm that each fixed mutant is now killed (a misplaced ignore directive silently fails; a weak assertion leaves the mutant alive). If every survivor is B, C, or D, skip the rerun and say that the score is unchanged by design. Never hide survivors with skipped tests or mocks that mirror implementation.
 
-   **Done when:** The post-fix rerun confirms the updated score and every remaining survivor has a verified B, C, or D disposition.
+   **Done when:** Every fixed mutant is confirmed killed, and every remaining survivor has a B, C, or D disposition.
 
 ## Survivor Patterns & Tells
 
@@ -66,20 +75,13 @@ High-signal test-theater tells: assertions that only check existence, truthiness
 |---|---|---|
 | Unverified object/struct | Only checks presence or partial shape | **A** — assert concrete fields |
 | Unverified literal/enum | Only checks truthiness, type, or no-throw | **A** — assert exact value |
-| Untested nullish/empty fallback | Fallback branch never triggered | **A** — test missing input (or **C** if unreachable by types) |
+| Untested nullish/empty fallback | Fallback branch never triggered | **A** — test missing input (or **D** if unreachable by types) |
 | Delimiter/join logic | Tested with 0–1 elements only | **A** — test 2+ elements so separator appears |
 | Early-return optimization | Removing guard yields identical result | **B** — record equivalence; do not spy on internals |
-| I/O or error-log wrapper | Filesystem, network, process, or catch-log | **C** — leave to integration tests, or extract pure logic |
+| I/O or error-log wrapper | Filesystem, network, process, or catch-log | **A** if the effect is observable through a fake or temp directory; **C** only when a named integration test owns it |
 
 ## Misclassification Traps
 
 - **A mislabeled as B:** The reason says "internal detail" or "not important" instead of proving identical observable behavior.
 - **C mislabeled as A:** The new test has more mocks than assertions — it tests the mocks, not the logic.
 - **B mislabeled as A:** The new test spies on internal calls to verify an optimization — it tests implementation, not behavior.
-
-## Score Discipline
-
-- **90%+**: hold.
-- **80–89%**: close high-value survivors.
-- **70–79%**: close value-assertion blind spots first.
-- **<70%**: review the test suite systematically.

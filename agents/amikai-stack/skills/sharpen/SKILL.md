@@ -23,7 +23,7 @@ Investigate the primary sources an expert would check first, then return with co
 
    **Done when:** Every item from Step 1 has concrete facts with sources, or an explicit "not found" listing the sources checked.
 
-3. **Run read-only experiments for choices evidence can settle.** Before asking the user, test open technical choices with read-only checks (e.g., running existing tests, replaying a read-only API call, or diffing two primary sources) and recommend an option based on what you observed. Leave preferences, product tradeoffs, spending, and external actions to the user.
+3. **Run read-only experiments for choices evidence can settle.** Before asking the user, test open technical choices with read-only checks (e.g., replaying a read-only API call or diffing two primary sources) and recommend an option based on what you observed. Run existing tests only after their setup shows that they write nothing outside temp directories and build caches; list tests that write snapshots, shared databases, or external services under **Decisions for you** instead of running them. Leave preferences, product tradeoffs, spending, and external actions to the user.
 
    **Done when:** Every open choice is labeled either `Tested — recommend X (observed: ...)` or `User decision`.
 

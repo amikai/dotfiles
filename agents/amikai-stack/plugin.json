@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "amikai-stack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Personal agent skills curated and adapted for amikai's workflow.",
   "author": {
     "name": "amikai"
