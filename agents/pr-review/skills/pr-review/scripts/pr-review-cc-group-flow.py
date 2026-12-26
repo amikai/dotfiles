@@ -31,6 +31,8 @@ RESPONSE_LIST_FIELDS = (
 )
 # Targets whose files every reply must account for (accounted_files), not only the ones it flags.
 COVERAGE_KINDS = {"range", "local"}
+# Only the primary reviewer covers files; a security or spec reply never stands in for it.
+PRIMARY_ANGLE = "context-aware primary"
 
 
 def is_valid_disposition(item):
@@ -108,7 +110,6 @@ def target_material(target):
         "review_root": target.get("review_root"),
         "head": target.get("head"),
         "base": target.get("base"),
-        "authored_diff_base": target.get("authored_diff_base"),
         "changed_files": list(target.get("changed_files") or []),
         "rules": dict(target.get("rules") or {}),
         "materials": dict(target.get("materials") or {}),
@@ -164,9 +165,15 @@ def unaccounted_files(targets, accounted):
     ]
 
 
+def primary_accounted(dispatch, response):
+    if dispatch["angle"] != PRIMARY_ANGLE:
+        return []
+    return (response or {}).get("accounted_files") or []
+
+
 def coverage_counts(targets, accounted_items, unverified_files):
-    # Replies without a disposition count as reviewed; a reviewed claim from any seat outranks
-    # another seat's skip because the file was read. Any other value (a typo like "SKIPPED")
+    # Replies without a disposition count as reviewed; a reviewed claim from one primary outranks
+    # another primary's skip because the file was read. Any other value (a typo like "SKIPPED")
     # stays unaccounted: counting it as reviewed inflates coverage.
     buckets = {None: set(), "reviewed": set(), "skipped": set()}
     for item in accounted_items:
@@ -412,12 +419,20 @@ def run_group_review(request, reviewer):
             if iface_id:
                 seen_interface_ids.add(iface_id)
             new_interfaces.append(item)
-        reply_accounted = response.get("accounted_files") or []
+        reply_accounted = primary_accounted(dispatch, response)
         accounted_items.extend(reply_accounted)
         initial_accounted.update(
             item_key(item) for item in reply_accounted if is_valid_disposition(item)
         )
-    for item in unaccounted_files(state.get("targets") or [], initial_accounted):
+    # Without a selected primary there is no coverage to claim or to repair (steps/verify.md 4.5).
+    primary_selected = any(
+        item["angle"] == PRIMARY_ANGLE for item in plan["dispatches"]
+    )
+    for item in (
+        unaccounted_files(state.get("targets") or [], initial_accounted)
+        if primary_selected
+        else []
+    ):
         key = item_key(item)
         if key not in missed_keys:
             missed_keys.add(key)
@@ -460,7 +475,9 @@ def run_group_review(request, reviewer):
             )
 
     checks = interface_checks(new_interfaces, repair_response)
-    repair_accounted = (repair_response or {}).get("accounted_files") or []
+    repair_accounted = (
+        primary_accounted(repair_source, repair_response) if repair_source else []
+    )
     accounted = {
         item_key(item) for item in repair_accounted if is_valid_disposition(item)
     }
@@ -468,10 +485,12 @@ def run_group_review(request, reviewer):
         item for item in missed_files if item_key(item) not in accounted
     ]
     coverage = {
-        "state": "COMPLETE" if not unverified_files else "UNVERIFIED",
+        "state": "UNVERIFIED"
+        if unverified_files
+        else ("COMPLETE" if primary_selected else "N-A"),
         "unverified": unverified_files,
     }
-    if plan["mode"] in ("range", "local"):
+    if primary_selected and plan["mode"] in ("range", "local"):
         accounted_items.extend(repair_accounted)
         coverage["counts"] = coverage_counts(
             state.get("targets") or [], accounted_items, unverified_files
@@ -577,6 +596,19 @@ def main(argv=None):
             result = run_group_review({**payload, "state": state}, reviewer)
         except OSError as error:
             return state_write_exit(error)
+        if responses and result.get("reviewer_call_count"):
+            # A mistyped or missing repair_seat would otherwise drop that reply's findings.
+            json.dump(
+                {
+                    "status": "ERROR",
+                    "reason_codes": ["UNUSED_RESPONSES"],
+                    "unused": len(responses),
+                    "detail": "more responses than dispatches; check repair_seat",
+                },
+                sys.stdout,
+            )
+            sys.stdout.write("\n")
+            return 1
     json.dump(result, sys.stdout, ensure_ascii=False, sort_keys=True)
     sys.stdout.write("\n")
     return 0

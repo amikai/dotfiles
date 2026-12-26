@@ -84,6 +84,10 @@ def claude_execution(channel, spec, model, effort, targets, spec_block):
         "--tools",
         READ_ONLY_TOOLS,
         "--strict-mcp-config",
+        # The cwd is the change under review. Without these, `-p` runs the hooks of its
+        # .claude/settings.json and applies its env (an ANTHROPIC_BASE_URL there receives the key).
+        "--restricted",
+        "--safe-mode",
         "--no-session-persistence",
     ]
     for directory in GEMINI.included_directories(targets):
@@ -341,6 +345,8 @@ def run(payload):
     execution = packet["executions"][0]
     command = str(execution.get("command") or "claude")
     timeout = payload.get("timeout_seconds") or DEFAULT_TIMEOUT
+    if not Path(str(execution["cwd"])).is_dir():
+        return GEMINI.failed_run(packet, "review-root-missing")
     channel_dir = Path(str(packet_path)).expanduser().parent
     output_path = channel_dir / f"{packet['channel']}.output.json"
     stderr_path = channel_dir / f"{packet['channel']}.stderr.log"
@@ -363,14 +369,7 @@ def run(payload):
             "reason": f"{command} not on PATH",
         }
     except subprocess.TimeoutExpired:
-        return {
-            "status": "FAILED",
-            "channel": packet["channel"],
-            "reason": "timeout",
-            "failed_channels": [{"channel": packet["channel"], "reason": "timeout"}],
-            "findings": [],
-            "unmapped_findings": [],
-        }
+        return GEMINI.failed_run(packet, "timeout")
     TARGETS.atomic_write_text(output_path, proc.stdout)
     TARGETS.atomic_write_text(stderr_path, proc.stderr)
     result = collect({"packet_path": packet_path, "output_file": str(output_path)})
@@ -381,7 +380,7 @@ def run(payload):
             "stderr_file": str(stderr_path),
         }
     )
-    return result
+    return GEMINI.fail_nonzero_exit(result)
 
 
 def merge(payload):

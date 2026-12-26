@@ -247,6 +247,42 @@ class CcGroupFlowTest(LocalPlanBase):
             [{"target_identity": self.identity, "file": "src/two.py"}],
         )
 
+    def reduce(self, responses, **extra):
+        payload = {"preparation_path": self.path, "confirmation": "go", **extra}
+        return run_json(FLOW, "reduce", {**payload, "responses": responses})
+
+    def test_only_the_primary_covers_files(self):
+        everything = self.accounted("src/one.py", "src/two.py")
+        _, result = self.reduce(
+            [
+                {"status": "error", "reason": "timeout"},
+                {"status": "ok", "accounted_files": everything},
+            ]
+        )
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertEqual(result["coverage"]["state"], "UNVERIFIED")
+        self.assertEqual(result["coverage"]["counts"]["unaccounted"], 2)
+
+    def test_coverage_is_not_applicable_without_a_primary(self):
+        selection = [{"seat": "security-reviewer", "angle": "security"}]
+        run_json(
+            TARGETS, "finalize", {"preparation_path": self.path, "selection": selection}
+        )
+        _, result = self.reduce([{"status": "ok"}])
+        self.assertEqual(result["status"], "COMPLETE", result)
+        self.assertEqual(result["coverage"], {"state": "N-A", "unverified": []})
+
+    def test_a_reply_no_dispatch_consumes_is_an_error(self):
+        replies = [
+            {"status": "ok", "accounted_files": self.accounted("src/one.py")},
+            {"status": "ok"},
+            {"status": "ok", "accounted_files": self.accounted("src/two.py")},
+        ]
+        code, result = self.reduce(replies, repair_seat="code-reviwer")
+        self.assertEqual((code, result["reason_codes"]), (1, ["UNUSED_RESPONSES"]))
+        _, result = self.reduce(replies, repair_seat="code-reviewer")
+        self.assertEqual(result["status"], "COMPLETE", result)
+
 
 class SingleTargetFlowTest(unittest.TestCase):
     def test_single_pr_target_keeps_the_single_target_path(self):

@@ -102,7 +102,6 @@ class PullRequestKindTest(TargetsBase):
         self.assertEqual(result["status"], "READY", result["failures"])
         target = result["targets"][0]
         self.assertEqual((target["head"], target["base"]), (self.c, self.a))
-        self.assertEqual(target["authored_diff_base"], self.a)
         self.assertEqual(
             target["review_root"], str(self.repo / ".worktrees" / "review-pr-11")
         )
@@ -126,6 +125,54 @@ class PullRequestKindTest(TargetsBase):
             result["failures"][0]["reason_code"], "TARGET_VERSION_MISMATCH"
         )
         self.assertEqual(result["targets"], [])
+
+    def advance_base(self, *parents):
+        """Move origin/master one commit past self.a without touching the work tree."""
+        tree = git(self.repo, "rev-parse", f"{self.a}^{{tree}}")
+        args = [arg for parent in parents or (self.a,) for arg in ("-p", parent)]
+        tip = git(self.repo, "commit-tree", tree, *args, "-m", "newer base")
+        git(self.repo, "update-ref", "refs/remotes/origin/master", tip)
+        return tip
+
+    def base_of(self, payload):
+        result = self.prepare(payload)
+        self.assertEqual(result["status"], "READY", result["failures"])
+        return result["targets"][0]["base"]
+
+    def test_base_branch_that_moved_on_does_not_block(self):
+        tip = self.advance_base()
+        # GitHub reports the older base, GitLab the merge-base; the tip itself is fine too.
+        for index, reported in enumerate((self.a, tip)):
+            payload = self.pr_payload(run_id=f"run-{index}")
+            payload["platform"]["github.com/acme/saas#11"]["base"] = reported
+            self.assertEqual(self.base_of(payload), self.a)
+
+    def test_base_commits_the_head_already_merged_stay_out_of_the_diff(self):
+        tip = self.advance_base()
+        git(self.repo, "merge", "-q", "--no-edit", tip)
+        head = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "update-ref", "refs/remotes/origin/feat", head)
+        self.advance_base(tip)
+        self.assertEqual(self.base_of(self.pr_payload(head=head)), tip)
+
+    def test_merged_pr_falls_back_to_the_platform_base(self):
+        self.advance_base(self.a, self.c)
+        self.assertEqual(self.base_of(self.pr_payload()), self.a)
+
+    def test_stale_base_ref_and_empty_diff_are_refused(self):
+        tip = self.advance_base()
+        git(self.repo, "update-ref", "refs/remotes/origin/master", self.a)
+        payload = self.pr_payload()
+        payload["platform"]["github.com/acme/saas#11"]["base"] = tip
+        self.assertEqual(
+            self.prepare(payload)["failures"][0]["reason_code"],
+            "TARGET_VERSION_MISMATCH",
+        )
+        git(self.repo, "update-ref", "refs/remotes/origin/feat", self.a)
+        payload = self.pr_payload(run_id="run-empty", head=self.a)
+        self.assertEqual(
+            self.prepare(payload)["failures"][0]["reason_code"], "TARGET_DIFF_EMPTY"
+        )
 
     def test_state_defaults_under_xdg_state_home(self):
         payload = self.pr_payload()
@@ -669,7 +716,7 @@ class ProfileTest(TargetsBase):
             with self.assertRaises(ValueError, msg=text):
                 profile.parse_yaml_subset(text)
 
-    def test_profile_trunk_drives_the_authored_diff_base(self):
+    def test_profile_drives_the_trunk_and_rules(self):
         self.profile.write_text(
             "acme/saas:\n  trunk: master\n  conventions_docs: [AGENTS.md]\n"
         )

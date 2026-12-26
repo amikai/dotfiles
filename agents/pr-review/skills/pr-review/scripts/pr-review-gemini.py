@@ -15,6 +15,7 @@ One execution covers every target of the review set (1..n), never one per target
 import argparse
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -58,6 +59,7 @@ SPEC_END = "===== END SPEC DATA JSON ====="
 NO_SPEC = "no spec attached"
 INLINE_PROMPT_LIMIT = 32768
 DEFAULT_TIMEOUT = 900
+AGY_CUSTOMIZATION_DIRS = (".agents", ".agent", "_agents", "_agent")
 
 
 def load_targets_module():
@@ -166,7 +168,7 @@ def target_line(target):
     return (
         f"- [{target['target_identity']}] {kind}root={target['review_root']} "
         f"head={target['head']} head_ref={target['head_ref']} base={target['base']} "
-        f"base_ref={target['base_ref']} authored_diff_base={target['authored_diff_base']}"
+        f"base_ref={target['base_ref']}"
         + (f" review_diff={diff_file}" if diff_file else "")
     )
 
@@ -231,18 +233,15 @@ def gemini_prompt(channel, spec, model, targets, spec_block=None):
     return "\n".join(lines) + "\n"
 
 
-def authored_diff(target):
-    for base in (target["authored_diff_base"], target["base"]):
-        diff = run_git(
-            target["checkout"],
-            "diff",
-            "--no-color",
-            "--no-ext-diff",
-            f"{base}..{target['head']}",
-        )
-        if diff is not None:
-            return diff
-    return None
+def target_diff(target):
+    """The same change the native reviewers compare: `base` is already the merge-base."""
+    return run_git(
+        target["checkout"],
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        f"{target['base']}..{target['head']}",
+    )
 
 
 def with_review_diffs(targets):
@@ -252,7 +251,7 @@ def with_review_diffs(targets):
     for target in targets:
         if target.get("review_diff"):
             continue
-        diff = authored_diff(target)
+        diff = target_diff(target)
         if diff:
             diffs[target["target_identity"]] = diff
         else:
@@ -314,7 +313,6 @@ def packet_target(target):
         "head_ref",
         "base",
         "base_ref",
-        "authored_diff_base",
         "checkout",
         "review_root",
         "review_diff",
@@ -345,6 +343,25 @@ def gemini_execution(channel, spec, model, targets, spec_block):
         "cwd": cwd,
         "prompt": gemini_prompt(channel, spec, model, targets, spec_block),
     }
+
+
+def customized_targets(targets):
+    """Targets whose review root holds agy customizations written by the change under review.
+
+    `agy -p` runs their hooks as shell commands without a trust prompt, and `--sandbox` and
+    `--mode plan` do not stop it (google-antigravity/antigravity-cli#1400, seen on 1.6.4). A local
+    target is the user's own checkout. lexists lets the file system fold case and Unicode as agy's
+    own lookup does.
+    """
+    return [
+        target["target_identity"]
+        for target in targets
+        if target.get("kind") != "local"
+        and any(
+            os.path.lexists(os.path.join(str(target["review_root"]), name))
+            for name in AGY_CUSTOMIZATION_DIRS
+        )
+    ]
 
 
 def not_dispatchable(status, channel, reason, **extra):
@@ -385,6 +402,14 @@ def materials(payload):
     targets = state.get("targets")
     if not isinstance(targets, list) or not targets:
         return {"status": "ERROR", "reason_codes": ["NO_TARGETS"]}
+    customized = customized_targets(targets)
+    if customized:
+        return not_dispatchable(
+            "NOT_DISPATCHABLE",
+            channel,
+            "untrusted-agy-customizations",
+            failed_targets=customized,
+        )
     try:
         spec_block = spec_context_block(state, targets)
     except KeyError:
@@ -457,17 +482,28 @@ def fenced_json_blocks(text):
     return blocks
 
 
+def json_list(text):
+    try:
+        value = json.loads(text)
+    except (ValueError, TypeError):
+        return None
+    return value if isinstance(value, list) else None
+
+
 def parse_output(text):
     raw = str(text or "")
     stripped = raw.strip()
-    for candidate in (stripped, *fenced_json_blocks(stripped)):
-        try:
-            value = json.loads(candidate)
-        except (ValueError, TypeError):
-            continue
-        if isinstance(value, list):
-            return value, None
-    return None, raw
+    whole = json_list(stripped)
+    if whole is not None:
+        return whole, None
+    lists = []
+    for block in fenced_json_blocks(stripped):
+        value = json_list(block)
+        if value is not None and value not in lists:
+            lists.append(value)
+    # Differing lists (a draft, then a correction) are ambiguous: keep the raw text instead of
+    # silently dropping the findings of one of them.
+    return (lists[0], None) if len(lists) == 1 else (None, raw)
 
 
 def map_finding(finding, targets):
@@ -676,6 +712,50 @@ def collect(payload):
     return result
 
 
+def failed_run(packet, reason):
+    return {
+        "status": "FAILED",
+        "channel": packet["channel"],
+        "reason": reason,
+        "failed_channels": [{"channel": packet["channel"], "reason": reason}],
+        "findings": [],
+        "unmapped_findings": [],
+    }
+
+
+def fail_nonzero_exit(result):
+    """A CLI that exits non-zero did not finish: keep what it reported, never as a clean pass."""
+    if result["status"] == "OK" and result["exit_code"] != 0:
+        reason = f"exit-{result['exit_code']}"
+        result.update(
+            {
+                "status": "FAILED",
+                "reason": reason,
+                "failed_channels": [{"channel": result["channel"], "reason": reason}],
+            }
+        )
+    return result
+
+
+def result_failures(item):
+    """The failures one channel result carries; every status but OK is one, listed or not."""
+    if not isinstance(item, dict):
+        return [{"channel": "", "reason": "invalid-channel-result"}]
+    listed = item.get("failed_channels")
+    if isinstance(listed, list) and listed:
+        return listed
+    if item.get("status") == "OK":
+        return []
+    codes = item.get("reason_codes")
+    reason = item.get("reason") or ",".join(codes if isinstance(codes, list) else [])
+    return [
+        {
+            "channel": str(item.get("channel") or ""),
+            "reason": str(reason or item.get("status") or "status-missing"),
+        }
+    ]
+
+
 def run(payload):
     packet_path = payload.get("packet_path")
     packet = load_json(packet_path)
@@ -684,6 +764,8 @@ def run(payload):
     execution = packet["executions"][0]
     command = str(execution.get("command") or "agy")
     timeout = payload.get("timeout_seconds") or DEFAULT_TIMEOUT
+    if not Path(str(execution["cwd"])).is_dir():
+        return failed_run(packet, "review-root-missing")
     channel_dir = Path(str(packet_path)).expanduser().parent
     output_path = channel_dir / f"{packet['channel']}.output.json"
     stderr_path = channel_dir / f"{packet['channel']}.stderr.log"
@@ -718,14 +800,7 @@ def run(payload):
             "reason": f"{command} not on PATH",
         }
     except subprocess.TimeoutExpired:
-        return {
-            "status": "FAILED",
-            "channel": packet["channel"],
-            "reason": "timeout",
-            "failed_channels": [{"channel": packet["channel"], "reason": "timeout"}],
-            "findings": [],
-            "unmapped_findings": [],
-        }
+        return failed_run(packet, "timeout")
     TARGETS.atomic_write_text(output_path, proc.stdout)
     TARGETS.atomic_write_text(stderr_path, proc.stderr)
     result = collect({"packet_path": packet_path, "output_file": str(output_path)})
@@ -736,7 +811,7 @@ def run(payload):
             "stderr_file": str(stderr_path),
         }
     )
-    return result
+    return fail_nonzero_exit(result)
 
 
 def merge(payload):
@@ -744,15 +819,16 @@ def merge(payload):
     unmapped = []
     failed = []
     channel_results = payload.get("channel_results")
-    for item in channel_results if isinstance(channel_results, list) else []:
+    if not isinstance(channel_results, list) or not channel_results:
+        return {"status": "ERROR", "reason_codes": ["CHANNEL_RESULTS_MISSING"]}
+    for item in channel_results:
+        failed.extend(result_failures(item))
         if not isinstance(item, dict):
             continue
         if isinstance(item.get("findings"), list):
             findings.extend(item["findings"])
         if isinstance(item.get("unmapped_findings"), list):
             unmapped.extend(item["unmapped_findings"])
-        if isinstance(item.get("failed_channels"), list):
-            failed.extend(item["failed_channels"])
     return {
         "status": "OK" if not failed else "PARTIAL",
         "findings": findings,

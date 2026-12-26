@@ -146,6 +146,9 @@ class ClaudeSeatTest(unittest.TestCase):
         self.assertIn("--strict-mcp-config", argv)
         self.assertIn("--no-session-persistence", argv)
         self.assertNotIn("--dangerously-skip-permissions", argv)
+        # Both are needed to ignore the hooks and env of the reviewed repo's .claude/settings.json.
+        self.assertIn("--restricted", argv)
+        self.assertIn("--safe-mode", argv)
         diff_dir = str(Path(self.target["review_diff"]["file"]).parent)
         self.assertEqual(argv[argv.index("--add-dir") + 1], diff_dir)
         self.assertEqual(execution["cwd"], str(self.repo))
@@ -234,6 +237,22 @@ class ClaudeSeatTest(unittest.TestCase):
         merged = self.call("merge", {"channel_results": [collected]})
         self.assertEqual(merged["status"], "OK")
         self.assertEqual(len(merged["findings"]), 1)
+
+
+    def test_failed_calls_never_look_like_a_clean_pass(self):
+        packet = self.materials()["packet_path"]
+        self.cli_output("[]")
+        write_stub(self.bin, "claude", STUB + "sys.exit(3)\n")
+        result = self.call("run", {"packet_path": packet})
+        self.assertEqual((result["status"], result["reason"]), ("FAILED", "exit-3"))
+        write_stub(self.bin, "claude", "#!/usr/bin/env python3\nimport time\ntime.sleep(20)\n")
+        result = self.call("run", {"packet_path": packet, "timeout_seconds": 0.5})
+        self.assertEqual((result["status"], result["reason"]), ("FAILED", "timeout"))
+        shutil.rmtree(self.repo)
+        result = self.call("run", {"packet_path": packet})
+        self.assertEqual(
+            (result["status"], result["reason"]), ("FAILED", "review-root-missing")
+        )
 
 
 if __name__ == "__main__":

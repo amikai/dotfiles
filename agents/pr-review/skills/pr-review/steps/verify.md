@@ -15,6 +15,7 @@ Applies to the selected primary reviewer only; security and spec findings never 
 - **Range and local**: the final `reduce` result (`steps/claude-dispatch.md`) is authoritative.
   Header from `coverage.counts`: `**覆蓋 (ENH-A)**: |F|=N → 已審 A / 明確跳過 S / 未交代 U`
   (A + S + U = N); `coverage.state: UNVERIFIED` lists the 未交代 files.
+  Only the primary's `accounted_files` count; `coverage.state: N-A` means no primary was selected.
 - No primary selected: `**覆蓋 (ENH-A)**: N-A (primary not selected)`.
 
 Done when: the header line is written and every missed file is either reviewed or listed.

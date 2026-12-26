@@ -17,7 +17,14 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pr_review_fixtures import commit, git, init_repo, run_json, write_stub
+from pr_review_fixtures import (
+    commit,
+    git,
+    init_repo,
+    load_script,
+    run_json,
+    write_stub,
+)
 
 GEMINI = "pr-review-gemini.py"
 STUB = r"""#!/usr/bin/env python3
@@ -226,6 +233,82 @@ class GeminiTest(unittest.TestCase):
             [("t:a", "src/x.py"), ("t:b", "src/y.py")],
         )
         self.assertEqual(len(result["unmapped_findings"]), 2)
+
+
+    def test_failed_calls_never_look_like_a_clean_pass(self):
+        packet = self.materials()["packet_path"]
+        self.cli_output("[]", model="gemini-4-neon-high")
+        write_stub(self.bin, "agy", STUB + "sys.exit(3)\n")
+        result = self.call("run", {"packet_path": packet})
+        self.assertEqual((result["status"], result["reason"]), ("FAILED", "exit-3"))
+        shutil.rmtree(self.repo)
+        result = self.call("run", {"packet_path": packet})
+        self.assertEqual(
+            (result["status"], result["reason"]), ("FAILED", "review-root-missing")
+        )
+
+    def test_merge_reports_every_input_that_is_not_ok(self):
+        ok = {"status": "OK", "channel": "gemini-pro", "findings": [{"title": "x"}]}
+        merged = self.call(
+            "merge",
+            {
+                "channel_results": [
+                    ok,
+                    {"status": "UNAVAILABLE", "channel": "gemini-flash", "reason": "gone"},
+                    {"status": "ERROR", "reason_codes": ["PACKET_NOT_FOUND"]},
+                    None,
+                ]
+            },
+        )
+        self.assertEqual((merged["status"], len(merged["findings"])), ("PARTIAL", 1))
+        self.assertEqual(
+            [item["reason"] for item in merged["failed_channels"]],
+            ["gone", "PACKET_NOT_FOUND", "invalid-channel-result"],
+        )
+        self.assertEqual(self.call("merge", {"channel_results": [ok]})["status"], "OK")
+        self.assertEqual(self.call("merge", {"channel_results": []})["status"], "ERROR")
+
+    def test_conflicting_fenced_answers_are_a_parse_failure(self):
+        gemini = load_script(GEMINI)
+        empty, real = "```json\n[]\n```\n", '```json\n[{"title": "real"}]\n```\n'
+        self.assertEqual(gemini.parse_output(empty + real), (None, empty + real))
+        self.assertEqual(gemini.parse_output(real + real)[0], [{"title": "real"}])
+
+    def pr_state(self, base, head):
+        """Turn the prepared local target into a PR target reviewed at the same root."""
+        state = json.loads(Path(self.path).read_text())
+        target = state["targets"][0]
+        for key in ("kind", "review_diff"):
+            target.pop(key)
+        target.update(base=base, head=head)
+        Path(self.path).write_text(json.dumps(state))
+
+    def test_pr_diff_starts_at_the_pr_base_not_at_trunk(self):
+        parent = git(self.repo, "rev-parse", "HEAD")
+        head = commit(self.repo, "src/stacked.py", "stacked\n")
+        self.pr_state(parent, head)
+        result = self.materials()
+        self.assertEqual(result["status"], "OK", result)
+        packet = json.loads(Path(result["packet_path"]).read_text())
+        diff = Path(packet["targets"][0]["review_diff"]["file"]).read_text()
+        self.assertIn("src/stacked.py", diff)
+        self.assertNotIn("src/one.py", diff)
+
+    def test_pr_that_carries_agy_customizations_is_not_dispatched(self):
+        head = git(self.repo, "rev-parse", "HEAD")
+        for name in (".agents", ".agent", "_agents", "_agent"):
+            root = self.repo / name
+            root.mkdir()
+            self.assertEqual(self.materials()["status"], "OK", "local targets are the user's")
+            saved = Path(self.path).read_text()
+            self.pr_state(git(self.repo, "rev-parse", "master"), head)
+            result = self.materials()
+            self.assertEqual(
+                (result["status"], result["reason"], result["executions"]),
+                ("NOT_DISPATCHABLE", "untrusted-agy-customizations", []),
+            )
+            Path(self.path).write_text(saved)
+            root.rmdir()
 
 
 if __name__ == "__main__":

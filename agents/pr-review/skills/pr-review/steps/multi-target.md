@@ -16,7 +16,7 @@ Add verbatim:
    including the materiality cap: give every source of the same root cause the same capped
    `suggestion` and write `重要性：<M#>＋理由` into `severity_reason`. The set report takes the
    highest suggestion per root cause, so an uncapped source would undo the cap.
-2. Re-read each PR's head: `gh pr view <URL> --json headRefOid,baseRefOid`. Unchanged → `current`;
+2. Re-read each PR's head: `gh pr view <URL> --json headRefOid`. Unchanged → `current`;
    changed → `drifted` (findings and severities stay; the report says the new commits were not
    reviewed); unreadable → `unavailable`.
 3. Reconcile:

@@ -169,7 +169,7 @@ kept apart; an unknown observed model is `UNAVAILABLE`, never filled from frontm
 
 ## Step 6: Publish
 
-1. Re-read versions. PR: `gh pr view <URL> --json headRefOid,baseRefOid,commits`; same head →
+1. Re-read versions. PR: `gh pr view <URL> --json headRefOid,commits`; same head →
    `CURRENT`; old head among the PR's commits → `NEW_COMMITS` (list them); otherwise
    `HISTORY_REWRITE`; unreadable → `UNKNOWN`. Local: compare `git rev-parse HEAD` with the
    prepared `head`. This only fills the continuity line; it does not trigger a re-review.

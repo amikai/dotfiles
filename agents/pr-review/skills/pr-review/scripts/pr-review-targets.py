@@ -470,6 +470,19 @@ def parse_specs(raw_specs):
     return specs, None
 
 
+def review_base(checkout, base_tip, platform_base, head):
+    """The merge-base every seat diffs from, or None when there is nothing to review.
+
+    Against the current tip, so base commits the head already merged stay out of the diff. A PR
+    that is already merged is contained in the tip; the platform's older base still finds its diff.
+    """
+    for candidate in (base_tip, platform_base):
+        base = git_ok(checkout, "merge-base", candidate, head)
+        if base and base != head:
+            return base
+    return None
+
+
 def adjudicate_target(payload, parsed, response, repos):
     identity = target_identity(parsed)
 
@@ -509,7 +522,9 @@ def adjudicate_target(payload, parsed, response, repos):
             return failure(
                 "TARGET_VERSION_UNRESOLVED", f"origin/{ref} not present in checkout"
             )
-        if resolved != sha:
+        # The platform's base SHA is not the branch tip: GitHub keeps an older one while the base
+        # branch moves on, and GitLab reports the merge-base. Only the head must match exactly.
+        if label == "head" and resolved != sha:
             return failure(
                 "TARGET_VERSION_MISMATCH",
                 f"origin/{ref} is {resolved}, platform reports {sha}",
@@ -518,6 +533,18 @@ def adjudicate_target(payload, parsed, response, repos):
             return failure(
                 "TARGET_VERSION_UNRESOLVED", f"{sha} is not a commit in the checkout"
             )
+        if label == "base":
+            if resolved != sha and is_ancestor(checkout, resolved, sha):
+                return failure(
+                    "TARGET_VERSION_MISMATCH",
+                    f"origin/{ref} is {resolved}, behind the platform's {sha}",
+                )
+            base = review_base(checkout, resolved, sha, head)
+            if base is None:
+                return failure(
+                    "TARGET_DIFF_EMPTY",
+                    f"no commits to review between origin/{ref} and {head}",
+                )
 
     raw_diff_lines = response.get("diff_lines")
     if raw_diff_lines is None:
@@ -543,9 +570,6 @@ def adjudicate_target(payload, parsed, response, repos):
         return failure("TARGET_METADATA_INVALID", problem)
 
     trunk, trunk_source, rules = resolve_rules(payload, checkout, remote)
-    authored_diff_base = (
-        git_ok(checkout, "merge-base", f"refs/remotes/origin/{trunk}", head) or base
-    )
     return {
         "target_identity": identity,
         "platform": parsed["platform"],
@@ -559,7 +583,6 @@ def adjudicate_target(payload, parsed, response, repos):
         "base_ref": str(response.get("base_ref") or ""),
         "trunk": trunk,
         "trunk_source": trunk_source,
-        "authored_diff_base": authored_diff_base,
         "checkout": str(checkout),
         "changed_files": [str(path) for path in response.get("changed_files") or []],
         "diff_lines": diff_lines,
@@ -1534,7 +1557,6 @@ def prepare_local(payload, local, result, state_path, run_id, state_root):
         "base_ref": ref,
         "head": head,
         "head_ref": git_ok(root, "symbolic-ref", "--short", "-q", "HEAD") or "HEAD",
-        "authored_diff_base": base,
         # Report file stem in <reports>/<repo-dir>/ (the write gate and projection key on it).
         "report_stem": f"local-{head[:12]}-review",
         "trunk": trunk,
