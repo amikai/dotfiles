@@ -4,11 +4,8 @@
 from __future__ import annotations
 
 import json
-import os
 import py_compile
 import re
-import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -179,118 +176,10 @@ def check_plugin(name: str, plugin_dir: Path) -> None:
                 fail(f"{py_file.relative_to(ROOT)}: Python syntax error ({exc})")
 
 
-def check_pr_review_hooks() -> None:
-    write_hook = AGENTS_DIR / "pr-review" / "hooks" / "pr_review_report_write_gate.py"
-    if not write_hook.is_file():
-        fail("agents/pr-review/hooks/pr_review_report_write_gate.py: missing native agy hook")
-        return
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        tmp = Path(os.path.realpath(tmpdir))
-        reports_root = tmp / "xdg-state" / "pr-review" / "reports"
-        (reports_root / "demo" / "sets").mkdir(parents=True)
-        env = {
-            **os.environ,
-            "XDG_STATE_HOME": str(tmp / "xdg-state"),
-            "PR_REVIEW_REPORT_WRITE_GATE_STATE_DIR": str(tmp / "hook-state"),
-        }
-        env.pop("PR_REVIEW_REPORT_ROOT", None)
-        env.pop("PR_REVIEW_REPORT_WRITE_GATE_DISABLE", None)
-
-        def invoke(payload: dict) -> dict:
-            proc = subprocess.run(
-                [sys.executable, "-B", str(write_hook)],
-                input=json.dumps(payload),
-                text=True,
-                capture_output=True,
-                env=env,
-                check=False,
-            )
-            if proc.returncode != 0:
-                fail(f"{write_hook.relative_to(ROOT)}: exited {proc.returncode} (stderr={proc.stderr.strip()!r})")
-                return {}
-            try:
-                return json.loads(proc.stdout)
-            except json.JSONDecodeError as exc:
-                fail(f"{write_hook.relative_to(ROOT)}: invalid JSON stdout {proc.stdout!r} ({exc})")
-                return {}
-
-        # 1. agy deny final report
-        out = invoke({
-            "hookEventName": "PreToolUse",
-            "conversationId": "ci-test-sid",
-            "toolCall": {"name": "write_file", "args": {"Path": str(reports_root / "demo" / "pr-42-review.md")}},
-        })
-        if out.get("decision") != "deny":
-            fail(f"write-gate agy deny final failed: {out}")
-
-        # 2. agy deny local audit report
-        out = invoke({
-            "hookEventName": "PreToolUse",
-            "conversationId": "ci-test-sid",
-            "toolCall": {"name": "edit_file", "args": {"Path": str(reports_root / "demo" / "local-0123456789ab-review.audit.md")}},
-        })
-        if out.get("decision") != "deny":
-            fail(f"write-gate agy deny local audit failed: {out}")
-
-        # 3. agy allow canonical draft
-        out = invoke({
-            "hookEventName": "PreToolUse",
-            "conversationId": "ci-test-sid",
-            "toolCall": {"name": "write_file", "args": {"Path": str(reports_root / "demo" / "pr-42-review.audit.draft.md")}},
-        })
-        if out.get("decision") != "allow":
-            fail(f"write-gate agy allow draft failed: {out}")
-
-        # 4. agy deny truncated tool input (fail-closed)
-        out = invoke({
-            "hookEventName": "PreToolUse",
-            "conversationId": "ci-test-sid",
-            "toolInputTruncated": True,
-            "toolCall": {"name": "write_file", "args": {"Path": str(tmp / "notes.md")}},
-        })
-        if out.get("decision") != "deny":
-            fail(f"write-gate agy deny truncated input failed: {out}")
-
-
-def check_pr_review_tests() -> None:
-    tests_dir = AGENTS_DIR / "pr-review" / "tests"
-    if not tests_dir.is_dir():
-        return
-
-    has_markdown_it = __import__("importlib.util").util.find_spec("markdown_it") is not None
-    py_tests = sorted(tests_dir.glob("test_*.py"))
-    for py_test in py_tests:
-        if py_test.name == "test_projection.py" and not has_markdown_it:
-            if shutil.which("uv"):
-                cmd = ["uv", "run", "--no-project", "--quiet", "--with", "markdown-it-py>=3,<5", "python", "-B", str(py_test)]
-            else:
-                fail(f"{py_test.relative_to(ROOT)}: missing markdown-it-py and `uv` not found")
-                continue
-        else:
-            cmd = [sys.executable, "-B", str(py_test)]
-        proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
-        if proc.returncode != 0:
-            fail(f"{py_test.relative_to(ROOT)} failed:\n{proc.stderr or proc.stdout}")
-
-    mjs_files = [p for p in sorted((AGENTS_DIR / "pr-review").rglob("*.mjs")) if "node_modules" not in p.parts]
-    if mjs_files:
-        node_bin = shutil.which("node")
-        if not node_bin:
-            fail("agents/pr-review: `node` not found on PATH for .mjs syntax check")
-        else:
-            for mjs_file in mjs_files:
-                chk = subprocess.run([node_bin, "--check", str(mjs_file)], capture_output=True, text=True, check=False)
-                if chk.returncode != 0:
-                    fail(f"{mjs_file.relative_to(ROOT)}: JS syntax error ({chk.stderr.strip()})")
-
-
 def main() -> int:
     discovered = discover_plugins()
     for name, plugin_dir in discovered.items():
         check_plugin(name, plugin_dir)
-    check_pr_review_hooks()
-    check_pr_review_tests()
 
     if errors:
         print(f"FAILED: {len(errors)} error(s) found:", file=sys.stderr)
@@ -298,7 +187,7 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"OK: validated {len(discovered)} Agent Plugin(s) ({', '.join(sorted(discovered))}), hooks, and unit tests.")
+    print(f"OK: validated {len(discovered)} Agent Plugin(s) ({', '.join(sorted(discovered))}).")
     return 0
 
 
