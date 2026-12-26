@@ -140,4 +140,63 @@ if PATH="$STUB_BIN:/usr/bin:/bin" "$SCRIPT" nonexistent >/dev/null 2>&1; then
 fi
 pass "update-agent-plugins: unknown agent fails"
 
+# 5. Behavioral tests for x-clean-branches in .zshrc
+REPO="$TMP/repo"
+sed -n '/^x-clean-branches() {$/,/^}$/p' home/.zshrc >"$TMP/clean.zsh"
+grep -q 'git branch -D' "$TMP/clean.zsh" || fail "could not extract x-clean-branches from .zshrc"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+commit_on() {
+    git -C "$REPO" switch -q "$1"
+    git -C "$REPO" commit -q --allow-empty -m "$2"
+    git -C "$REPO" switch -q master
+}
+has_branch() { git -C "$REPO" show-ref --verify --quiet "refs/heads/$1"; }
+
+git init -q -b master "$REPO"
+git -C "$REPO" commit -q --allow-empty -m init
+git -C "$REPO" worktree add -q "$TMP/wt-dirty" -b dirty
+echo precious >"$TMP/wt-dirty/notes.txt"
+git -C "$REPO" worktree add -q "$TMP/wt-clean" -b clean
+for b in pr-exact pr-behind pr-extra pr-none; do
+    git -C "$REPO" branch "$b"
+    commit_on "$b" "$b work"
+done
+PR_EXACT="$(git -C "$REPO" rev-parse pr-exact)"
+PR_EXTRA="$(git -C "$REPO" rev-parse pr-extra)"
+commit_on pr-extra "added after the merge"
+# The PR head is one commit ahead of the local branch.
+PR_BEHIND="$(git -C "$REPO" commit-tree -p pr-behind -m ahead "pr-behind^{tree}")"
+
+cat >"$STUB_BIN/gh" <<EOF
+#!/usr/bin/env bash
+case "\$1 \$2" in
+    "auth status") exit 0 ;;
+    "repo view") echo https://example.com/r ;;
+    "pr list")
+        case "\$4" in
+            pr-exact) echo "1 $PR_EXACT" ;;
+            pr-behind) echo "2 $PR_BEHIND" ;;
+            pr-extra) echo "3 $PR_EXTRA" ;;
+        esac ;;
+esac
+EOF
+chmod +x "$STUB_BIN/gh"
+out="$(cd "$REPO" && PATH="$STUB_BIN:$PATH" zsh -fc 'source "$1"; x-clean-branches' _ "$TMP/clean.zsh" 2>&1)" || fail "x-clean-branches run: $out"
+
+if [[ ! -f "$TMP/wt-dirty/notes.txt" ]] || ! has_branch dirty; then
+    fail "x-clean-branches removed a dirty worktree: $out"
+fi
+if [[ -e "$TMP/wt-clean" ]] || has_branch clean; then
+    fail "x-clean-branches kept a clean merged worktree: $out"
+fi
+pass "x-clean-branches: keeps dirty worktrees, removes clean ones"
+for b in pr-exact pr-behind; do
+    ! has_branch "$b" || fail "x-clean-branches kept merged $b: $out"
+done
+for b in pr-extra pr-none; do
+    has_branch "$b" || fail "x-clean-branches deleted unmerged $b: $out"
+done
+pass "x-clean-branches: deletes a PR branch only when all its commits were merged"
+
 printf '\nOK: all dotfiles tests passed.\n'

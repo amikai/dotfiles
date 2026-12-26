@@ -164,7 +164,7 @@ x-clean-branches() {
     fi
 
     local deleted_count=0
-    local branch msg pr_url pr_number repo_url
+    local branch msg pr_url pr_number pr_head tip repo_url worktree_path err
 
     for branch in $branches; do
         [[ -z $branch ]] && continue
@@ -174,20 +174,26 @@ x-clean-branches() {
         # Check 1: merged into default branch locally
         if git branch --merged $default_branch --format='%(refname:short)' | grep -q "^${branch}$"; then
             msg="merged into $default_branch"
-        # Check 2: PR merged on GitHub
+        # Check 2: PR merged on GitHub. The name alone is not enough: the branch
+        # may be reused, or have commits added after the merge. Its tip must be
+        # the PR's head commit or an ancestor of it.
         elif $has_gh; then
-            pr_number=$(gh pr list --head $branch --state merged --json number --jq '.[0].number' 2>/dev/null)
-            if [[ -n $pr_number ]]; then
-                repo_url=$(gh repo view --json url --jq '.url' 2>/dev/null)
-                pr_url="${repo_url}/pull/${pr_number}"
-                msg="#${pr_number}"
-            fi
+            tip=$(git rev-parse --verify --quiet "refs/heads/$branch") || continue
+            while read -r pr_number pr_head; do
+                [[ -n $pr_head ]] || continue
+                if [[ $tip == $pr_head ]] || git merge-base --is-ancestor $tip $pr_head 2>/dev/null; then
+                    repo_url=$(gh repo view --json url --jq '.url' 2>/dev/null)
+                    pr_url="${repo_url}/pull/${pr_number}"
+                    msg="#${pr_number}"
+                    break
+                fi
+            done < <(gh pr list --head $branch --state merged --json number,headRefOid \
+                --jq '.[] | "\(.number) \(.headRefOid)"' 2>/dev/null)
         fi
 
         [[ -z $msg ]] && continue
 
         # Check if branch is checked out in a worktree
-        local worktree_path
         worktree_path=$(git for-each-ref --format='%(worktreepath)' "refs/heads/$branch")
 
         # Print status with optional hyperlink
@@ -198,11 +204,12 @@ x-clean-branches() {
             echo "\e[32m [OK] Removing branch:\e[0m $branch \e[34m($msg)\e[0m"
         fi
 
-        # Remove worktree first if branch is checked out there
+        # Remove worktree first if branch is checked out there. No --force: git
+        # then refuses to delete a worktree with modified or untracked files.
         if [[ -n $worktree_path ]]; then
             echo "  \e[33m-> Removing worktree at: $worktree_path\e[0m"
-            if ! git worktree remove --force "$worktree_path" &>/dev/null; then
-                echo "\e[31m [FAIL] Failed to remove worktree: $worktree_path\e[0m"
+            if ! err=$(git worktree remove "$worktree_path" 2>&1); then
+                echo "\e[31m [FAIL] Kept branch and worktree: $err\e[0m"
                 continue
             fi
         fi
@@ -246,6 +253,8 @@ fpath=(~/.grok/completions/zsh $fpath)
 # Must stay at the very bottom: compinit has to see every fpath entry added
 # above, and it must be called exactly once.
 () {
+  # The (#q...) glob qualifier below needs it; without it the test is always true.
+  setopt localoptions extendedglob
   local zdumpfile=${XDG_CACHE_HOME}/zsh/zcompdump
   [[ -d ${zdumpfile:h} ]] || command mkdir -p ${zdumpfile:h}
   autoload -Uz compinit
@@ -254,9 +263,14 @@ fpath=(~/.grok/completions/zsh $fpath)
     compinit -C -d ${zdumpfile}
   else
     compinit -d ${zdumpfile}
+    # compinit leaves an up-to-date dump alone, so reset its age here.
+    touch ${zdumpfile}
     [[ ! ${zdumpfile}.zwc -nt ${zdumpfile} ]] && zcompile ${zdumpfile}
   fi
 }
+
+# sheldon loads zoxide before compinit, so zoxide skips registering this itself.
+(( ${+functions[__zoxide_z_complete]} )) && compdef __zoxide_z_complete z
 
 setopt ALWAYS_TO_END      # move cursor to end of word on full completion
 setopt COMPLETE_IN_WORD   # complete from both ends of the cursor
