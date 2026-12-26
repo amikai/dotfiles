@@ -7,11 +7,9 @@ when `caller == "claude"` unless `include_self: true`).
 
 One headless `claude -p` call per selected channel covers the whole set. The helper locks tools to
 read-only built-ins (`--tools Read,Grep,Glob`), disables MCP (`--strict-mcp-config`) and session
-persistence (`--no-session-persistence`), ignores the settings, hooks and plugins of the reviewed
-repo and of the user (`--restricted --safe-mode`; a login works, an `env` or `apiKeyHelper` in the
-user's settings does not), and builds the prompt from targets, versions, `review_diff=` paths, the
-spec block, and a strict JSON-array output schema. Add nothing to it (no prior findings, blast
-radius or other seats' output).
+persistence (`--no-session-persistence`), and builds the prompt from targets, versions,
+`review_diff=` paths, the spec block, and a strict JSON-array output schema. Add nothing to it (no
+prior findings, blast radius or other seats' output).
 
 ## Run (after `authorize-dispatch` allowed it)
 

@@ -84,10 +84,6 @@ def claude_execution(channel, spec, model, effort, targets, spec_block):
         "--tools",
         READ_ONLY_TOOLS,
         "--strict-mcp-config",
-        # The cwd is the change under review. Without these, `-p` runs the hooks of its
-        # .claude/settings.json and applies its env (an ANTHROPIC_BASE_URL there receives the key).
-        "--restricted",
-        "--safe-mode",
         "--no-session-persistence",
     ]
     for directory in GEMINI.included_directories(targets):

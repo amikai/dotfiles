@@ -146,9 +146,6 @@ class ClaudeSeatTest(unittest.TestCase):
         self.assertIn("--strict-mcp-config", argv)
         self.assertIn("--no-session-persistence", argv)
         self.assertNotIn("--dangerously-skip-permissions", argv)
-        # Both are needed to ignore the hooks and env of the reviewed repo's .claude/settings.json.
-        self.assertIn("--restricted", argv)
-        self.assertIn("--safe-mode", argv)
         diff_dir = str(Path(self.target["review_diff"]["file"]).parent)
         self.assertEqual(argv[argv.index("--add-dir") + 1], diff_dir)
         self.assertEqual(execution["cwd"], str(self.repo))

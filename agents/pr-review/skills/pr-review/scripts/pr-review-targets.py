@@ -471,7 +471,7 @@ def parse_specs(raw_specs):
 
 
 def review_base(checkout, base_tip, platform_base, head):
-    """The merge-base every seat diffs from, or None when there is nothing to review.
+    """The merge-base the review range starts at, or None when there is nothing to review.
 
     Against the current tip, so base commits the head already merged stay out of the diff. A PR
     that is already merged is contained in the tip; the platform's older base still finds its diff.
@@ -570,6 +570,9 @@ def adjudicate_target(payload, parsed, response, repos):
         return failure("TARGET_METADATA_INVALID", problem)
 
     trunk, trunk_source, rules = resolve_rules(payload, checkout, remote)
+    authored_diff_base = (
+        git_ok(checkout, "merge-base", f"refs/remotes/origin/{trunk}", head) or base
+    )
     return {
         "target_identity": identity,
         "platform": parsed["platform"],
@@ -583,6 +586,7 @@ def adjudicate_target(payload, parsed, response, repos):
         "base_ref": str(response.get("base_ref") or ""),
         "trunk": trunk,
         "trunk_source": trunk_source,
+        "authored_diff_base": authored_diff_base,
         "checkout": str(checkout),
         "changed_files": [str(path) for path in response.get("changed_files") or []],
         "diff_lines": diff_lines,
@@ -1557,6 +1561,7 @@ def prepare_local(payload, local, result, state_path, run_id, state_root):
         "base_ref": ref,
         "head": head,
         "head_ref": git_ok(root, "symbolic-ref", "--short", "-q", "HEAD") or "HEAD",
+        "authored_diff_base": base,
         # Report file stem in <reports>/<repo-dir>/ (the write gate and projection key on it).
         "report_stem": f"local-{head[:12]}-review",
         "trunk": trunk,

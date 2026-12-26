@@ -270,7 +270,7 @@ dropped.
    `worktree_dirty`: `SKIPPED（工作區有未提交改動）`). Pinned to 0.9.23 (published 2026-11-13):
 
    ```bash
-   (cd "<review_root>" && npx -y react-doctor@0.9.23 . --no-score --no-supply-chain --scope changed --base <base> --json --json-out "<mktemp path>")
+   (cd "<review_root>" && npx -y react-doctor@0.9.23 . --no-score --no-supply-chain --scope changed --base <authored_diff_base or base> --json --json-out "<mktemp path>")
    ```
 
    Never inject its output into any seat. You classify each hit: **new** (on a `+` line) goes to

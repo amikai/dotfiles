@@ -92,7 +92,7 @@ JSON
   the whole set. `TARGET_VERSION_MISMATCH` means the PR moved or a fetched ref is stale: fetch
   again, rerun. `TARGET_DIFF_EMPTY`: the head adds nothing to the base branch; nothing to review.
 - `base` in the state is the merge-base of `origin/<base_ref>` and `head`, not the SHA you passed:
-  the platform's value may be older than the branch tip. Every seat diffs from this one `base`.
+  the platform's value may be older than the branch tip.
 - `READY`: keep `preparation_path`; every later step reads targets from it.
 
 ## 5. Worktrees (Step 2.5)
@@ -114,8 +114,7 @@ Record `review_input_basis` per target: source repo id (`headRepository.id`), de
 `prepare` returned `READY` (it already checked `origin/<head_ref>` against the platform SHA and
 `origin/<base_ref>` for staleness). Otherwise `unverified`, and the report title carries no SHA.
 
-The worktree has no installed dependencies, and reviewers do not install any: install scripts would
-run code from the change under review. A type check, lint or test run that needs them is recorded
-under 沒完成, citing the CI result when there is one.
+The worktree has no installed dependencies. Reviewers read code; when one needs a local type check
+or test run, it installs inside the review root with the repo's package manager or cites CI.
 
 Done when: every target's review root exists at its `head`. Return to SKILL.md Step 2.5.

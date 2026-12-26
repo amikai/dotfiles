@@ -107,6 +107,7 @@ const labelLines = (target) => isRange(target) ? [
   `destination_repo: ${target.destination_repo}`,
   `head: ${target.head} (${target.head_ref})`,
   `base: ${target.base} (${target.base_ref})`,
+  `authored_diff_base: ${target.authored_diff_base}`,
   `changed_files: ${JSON.stringify(target.changed_files ?? [])}`,
 ]
 
@@ -122,10 +123,10 @@ const gitDiffForTarget = (target) => {
       return ''
     }
   }
-  if (!target || typeof target !== 'object' || !target.base) return ''
+  if (!target || typeof target !== 'object' || !target.authored_diff_base) return ''
   const proc = spawnSync('git', [
     '-C', String(target.review_root),
-    'diff', '--no-color', '--no-ext-diff', `${target.base}..${target.head}`,
+    'diff', '--no-color', '--no-ext-diff', `${target.authored_diff_base}..${target.head}`,
   ], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -230,7 +231,7 @@ const targetContractFailure = (targets) => {
     }
     const fields = isRange(target)
       ? ['review_root', 'start', 'end', 'review_diff', 'diff']
-      : ['review_root', 'head', 'base', 'diff']
+      : ['review_root', 'head', 'base', 'authored_diff_base', 'diff']
     for (const field of fields) {
       if (!target[field]) {
         return `target-incomplete:${field}`

@@ -102,6 +102,7 @@ class PullRequestKindTest(TargetsBase):
         self.assertEqual(result["status"], "READY", result["failures"])
         target = result["targets"][0]
         self.assertEqual((target["head"], target["base"]), (self.c, self.a))
+        self.assertEqual(target["authored_diff_base"], self.a)
         self.assertEqual(
             target["review_root"], str(self.repo / ".worktrees" / "review-pr-11")
         )
@@ -716,7 +717,7 @@ class ProfileTest(TargetsBase):
             with self.assertRaises(ValueError, msg=text):
                 profile.parse_yaml_subset(text)
 
-    def test_profile_drives_the_trunk_and_rules(self):
+    def test_profile_trunk_drives_the_authored_diff_base(self):
         self.profile.write_text(
             "acme/saas:\n  trunk: master\n  conventions_docs: [AGENTS.md]\n"
         )

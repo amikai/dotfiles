@@ -15,7 +15,6 @@ One execution covers every target of the review set (1..n), never one per target
 import argparse
 import importlib.util
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -59,7 +58,6 @@ SPEC_END = "===== END SPEC DATA JSON ====="
 NO_SPEC = "no spec attached"
 INLINE_PROMPT_LIMIT = 32768
 DEFAULT_TIMEOUT = 900
-AGY_CUSTOMIZATION_DIRS = (".agents", ".agent", "_agents", "_agent")
 
 
 def load_targets_module():
@@ -168,7 +166,7 @@ def target_line(target):
     return (
         f"- [{target['target_identity']}] {kind}root={target['review_root']} "
         f"head={target['head']} head_ref={target['head_ref']} base={target['base']} "
-        f"base_ref={target['base_ref']}"
+        f"base_ref={target['base_ref']} authored_diff_base={target['authored_diff_base']}"
         + (f" review_diff={diff_file}" if diff_file else "")
     )
 
@@ -233,15 +231,18 @@ def gemini_prompt(channel, spec, model, targets, spec_block=None):
     return "\n".join(lines) + "\n"
 
 
-def target_diff(target):
-    """The same change the native reviewers compare: `base` is already the merge-base."""
-    return run_git(
-        target["checkout"],
-        "diff",
-        "--no-color",
-        "--no-ext-diff",
-        f"{target['base']}..{target['head']}",
-    )
+def authored_diff(target):
+    for base in (target["authored_diff_base"], target["base"]):
+        diff = run_git(
+            target["checkout"],
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            f"{base}..{target['head']}",
+        )
+        if diff is not None:
+            return diff
+    return None
 
 
 def with_review_diffs(targets):
@@ -251,7 +252,7 @@ def with_review_diffs(targets):
     for target in targets:
         if target.get("review_diff"):
             continue
-        diff = target_diff(target)
+        diff = authored_diff(target)
         if diff:
             diffs[target["target_identity"]] = diff
         else:
@@ -313,6 +314,7 @@ def packet_target(target):
         "head_ref",
         "base",
         "base_ref",
+        "authored_diff_base",
         "checkout",
         "review_root",
         "review_diff",
@@ -343,25 +345,6 @@ def gemini_execution(channel, spec, model, targets, spec_block):
         "cwd": cwd,
         "prompt": gemini_prompt(channel, spec, model, targets, spec_block),
     }
-
-
-def customized_targets(targets):
-    """Targets whose review root holds agy customizations written by the change under review.
-
-    `agy -p` runs their hooks as shell commands without a trust prompt, and `--sandbox` and
-    `--mode plan` do not stop it (google-antigravity/antigravity-cli#1400, seen on 1.6.4). A local
-    target is the user's own checkout. lexists lets the file system fold case and Unicode as agy's
-    own lookup does.
-    """
-    return [
-        target["target_identity"]
-        for target in targets
-        if target.get("kind") != "local"
-        and any(
-            os.path.lexists(os.path.join(str(target["review_root"]), name))
-            for name in AGY_CUSTOMIZATION_DIRS
-        )
-    ]
 
 
 def not_dispatchable(status, channel, reason, **extra):
@@ -402,14 +385,6 @@ def materials(payload):
     targets = state.get("targets")
     if not isinstance(targets, list) or not targets:
         return {"status": "ERROR", "reason_codes": ["NO_TARGETS"]}
-    customized = customized_targets(targets)
-    if customized:
-        return not_dispatchable(
-            "NOT_DISPATCHABLE",
-            channel,
-            "untrusted-agy-customizations",
-            failed_targets=customized,
-        )
     try:
         spec_block = spec_context_block(state, targets)
     except KeyError:

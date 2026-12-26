@@ -25,7 +25,7 @@ Every primary and security prompt contains, in this order:
    - 審查根目錄: the target's `review_root`.
    - 審查對象: the files this call owns (its chunk, or `file_ownership`) plus the target identity
      (`owner/repo#N`, `local <ref>`, or the range `target_identity`).
-   - 比較範圍: PR `<base>...<head>` (full SHAs from the preparation state); local
+   - 比較範圍: PR `<base>...<head>` (full SHAs; the PR's own base, not trunk); local
      `<base>...<head>` from the preparation state; range `<start.sha>..<end.sha>` with the diff
      file `review_diff.file` (read it to EOF; do not recompute a diff).
 3. 「方法組路徑：`<skill>/../review-method/SKILL.md`」、「標準根目錄：`<skill>`」(substitute the absolute base directory) and 「開審前先用 `read_file` 讀完方法組與 `<skill>/standards/catalog.md`，照目錄的挑選步驟挑這次要套的標準，結尾寫『這次審查範圍』。」(same substitution)
@@ -43,8 +43,6 @@ Every primary and security prompt contains, in this order:
    `<skill>/references/severity-calibration.md` (four facts, matrix, six checks
    for HIGH and above) and attach the four facts."
 10. Discipline, verbatim:
-    - "Do not install dependencies in the review root. When a type check, lint or test cannot run,
-      or CI is red or pending, record it under 沒完成 and still review every file you own."
     - "Before a 'missing X / should handle Y' finding, search the codebase and check the spec
       block for scope and non-goals; attach the search proof and the spec reference. If the
       finding is in the direct-report tier of `<skill>/standards/must-report.md`,

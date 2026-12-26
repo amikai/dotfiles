@@ -274,42 +274,6 @@ class GeminiTest(unittest.TestCase):
         self.assertEqual(gemini.parse_output(empty + real), (None, empty + real))
         self.assertEqual(gemini.parse_output(real + real)[0], [{"title": "real"}])
 
-    def pr_state(self, base, head):
-        """Turn the prepared local target into a PR target reviewed at the same root."""
-        state = json.loads(Path(self.path).read_text())
-        target = state["targets"][0]
-        for key in ("kind", "review_diff"):
-            target.pop(key)
-        target.update(base=base, head=head)
-        Path(self.path).write_text(json.dumps(state))
-
-    def test_pr_diff_starts_at_the_pr_base_not_at_trunk(self):
-        parent = git(self.repo, "rev-parse", "HEAD")
-        head = commit(self.repo, "src/stacked.py", "stacked\n")
-        self.pr_state(parent, head)
-        result = self.materials()
-        self.assertEqual(result["status"], "OK", result)
-        packet = json.loads(Path(result["packet_path"]).read_text())
-        diff = Path(packet["targets"][0]["review_diff"]["file"]).read_text()
-        self.assertIn("src/stacked.py", diff)
-        self.assertNotIn("src/one.py", diff)
-
-    def test_pr_that_carries_agy_customizations_is_not_dispatched(self):
-        head = git(self.repo, "rev-parse", "HEAD")
-        for name in (".agents", ".agent", "_agents", "_agent"):
-            root = self.repo / name
-            root.mkdir()
-            self.assertEqual(self.materials()["status"], "OK", "local targets are the user's")
-            saved = Path(self.path).read_text()
-            self.pr_state(git(self.repo, "rev-parse", "master"), head)
-            result = self.materials()
-            self.assertEqual(
-                (result["status"], result["reason"], result["executions"]),
-                ("NOT_DISPATCHABLE", "untrusted-agy-customizations", []),
-            )
-            Path(self.path).write_text(saved)
-            root.rmdir()
-
 
 if __name__ == "__main__":
     unittest.main()

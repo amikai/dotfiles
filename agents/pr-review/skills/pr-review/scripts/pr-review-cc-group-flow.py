@@ -110,6 +110,7 @@ def target_material(target):
         "review_root": target.get("review_root"),
         "head": target.get("head"),
         "base": target.get("base"),
+        "authored_diff_base": target.get("authored_diff_base"),
         "changed_files": list(target.get("changed_files") or []),
         "rules": dict(target.get("rules") or {}),
         "materials": dict(target.get("materials") or {}),

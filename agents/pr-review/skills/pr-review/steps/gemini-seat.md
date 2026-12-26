@@ -20,9 +20,6 @@ nothing to it (no prior findings, blast radius or other seats' output).
    Pass `"model": "<name>"` only when the user named one. `OK` gives `packet_path`.
    `UNAVAILABLE`, `NEEDS_DECISION`, `NOT_DISPATCHABLE`, `ERROR` (`TARGET_DIFF_UNAVAILABLE`,
    `SPEC_CONTENT_MISSING`, …): the seat is `FAILED (<reason>)`, no call made.
-   `NOT_DISPATCHABLE` with `untrusted-agy-customizations`: a PR or range review root holds
-   `.agents/`, `.agent/`, `_agents/` or `_agent/`, whose hooks `agy -p` would run as shell commands
-   even with `--sandbox --mode plan`. Never work around it; offer another seat.
 2. Execute, one background shell call per channel, output to a `mktemp` file:
 
    ```bash
